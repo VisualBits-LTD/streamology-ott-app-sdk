@@ -1,0 +1,12 @@
+# Copy to docker-compose.yml. Secrets come from .env (see .env.example), never from this file.
+services:
+  proxy:
+    build: .
+    image: streamology-ott-proxy:latest
+    env_file: .env
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
