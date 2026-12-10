@@ -1,0 +1,330 @@
+openapi: 3.0.3
+info:
+  title: Streamology Console API v2 (OTT app subset)
+  version: 0.1.0-proposed
+  description: |
+    CURATED, read-only subset of the Streamology Console API v2 used by the OTT apps.
+    STATUS: proposed for publication by Console. It is derived by hand from the Console
+    docs (API_V2_STREAMS, API_V2_CLIPS, API_V2_CONVENTIONS) and the Console-UI SDK, and is
+    NOT yet the official Console-published contract. When Console publishes one, replace
+    this file and bump info.version.
+    Scope: API v2 only. Reads only (GET). No v1 routes, no VOD.
+    The SDK proxy serves these same paths at its root and forwards them to Console `/api/v2`.
+servers:
+  - url: https://console.example.com/api/v2
+    description: Console (development only). Apps use the proxy base URL instead.
+security:
+  - bearerAuth: []
+tags:
+  - name: Streams
+  - name: Clips
+paths:
+  /streams:
+    get:
+      tags: [Streams]
+      operationId: listStreams
+      summary: List streams
+      description: Requires the stream_read ability. Live status is not part of v2.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Results'
+        - $ref: '#/components/parameters/Tag'
+        - $ref: '#/components/parameters/Tags'
+        - $ref: '#/components/parameters/TagMatch'
+        - name: search
+          in: query
+          description: Match on title or name.
+          schema: { type: string }
+      responses:
+        '200':
+          description: A page of streams.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StreamList' }
+        '304': { description: Not modified (If-None-Match matched). }
+        default: { $ref: '#/components/responses/Problem' }
+  /streams/{name}:
+    get:
+      tags: [Streams]
+      operationId: getStream
+      summary: Stream detail with public playback URLs
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The stream.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StreamEnvelope' }
+        '304': { description: Not modified. }
+        default: { $ref: '#/components/responses/Problem' }
+  /clips:
+    get:
+      tags: [Clips]
+      operationId: listClips
+      summary: List clips
+      description: |
+        Requires clip_read. Filters are AND-ed. Ordered by start descending.
+        Drafts are hidden by default. Restricted clips appear only for tokens with clip_restricted.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Results'
+        - name: stream
+          in: query
+          description: Stream name.
+          schema: { type: string }
+        - $ref: '#/components/parameters/Tag'
+        - $ref: '#/components/parameters/Tags'
+        - $ref: '#/components/parameters/TagMatch'
+        - name: q
+          in: query
+          description: Match on clip name or description.
+          schema: { type: string }
+        - name: include
+          in: query
+          description: Pass `media` to embed signed media URLs (response is then not cached).
+          schema: { type: string, enum: [media] }
+      responses:
+        '200':
+          description: A page of clips.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClipList' }
+        '304': { description: Not modified. }
+        default: { $ref: '#/components/responses/Problem' }
+  /clips/{id}:
+    get:
+      tags: [Clips]
+      operationId: getClip
+      summary: Clip detail
+      parameters:
+        - $ref: '#/components/parameters/ClipId'
+      responses:
+        '200':
+          description: The clip.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClipEnvelope' }
+        '304': { description: Not modified. }
+        default: { $ref: '#/components/responses/Problem' }
+  /clips/{id}/media:
+    get:
+      tags: [Clips]
+      operationId: getClipMedia
+      summary: Signed, expiring media URLs for a clip (playback, thumbnail, sprite)
+      description: Never cached (Cache-Control no-store). Fetch again after expires_at.
+      parameters:
+        - $ref: '#/components/parameters/ClipId'
+      responses:
+        '200':
+          description: Signed URLs.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClipMediaEnvelope' }
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: A Console project token against Console; a viewer token against the SDK proxy.
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    Results:
+      name: results
+      in: query
+      description: Page size.
+      schema: { type: integer, minimum: 1, maximum: 100 }
+    Tag:
+      name: tag
+      in: query
+      description: A single tag slug or name.
+      schema: { type: string }
+    Tags:
+      name: tags[]
+      in: query
+      description: Tag ids, slugs or names (max 20).
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 20
+        items: { type: string }
+    TagMatch:
+      name: tag_match
+      in: query
+      description: all (default) requires every tag; any requires at least one.
+      schema: { type: string, enum: [all, any], default: all }
+    ClipId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+  responses:
+    Problem:
+      description: RFC 9457 problem document with a stable code.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Pagination:
+      type: object
+      required: [current_page, per_page, total, last_page]
+      properties:
+        current_page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+        last_page: { type: integer }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code:
+          type: string
+          enum: [bad_request, unauthenticated, forbidden, not_found, method_not_allowed, conflict, precondition_failed, validation_failed, precondition_required, rate_limited, server_error, apply_failed, service_unavailable]
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+    PlaybackUrls:
+      type: object
+      required: [hls, hls_low_latency, dvr]
+      properties:
+        hls: { type: string, format: uri, nullable: true }
+        hls_low_latency: { type: string, format: uri, nullable: true }
+        dvr: { type: string, format: uri, nullable: true }
+    Stream:
+      type: object
+      required: [id, name, title, type, is_managed, enabled, on_demand, region, location_id, latitude, longitude, tags, config_version]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        title: { type: string }
+        type: { type: string }
+        is_managed: { type: boolean }
+        enabled: { type: boolean }
+        on_demand: { type: boolean }
+        region: { type: string, nullable: true }
+        location_id: { type: integer, nullable: true }
+        latitude: { type: number, nullable: true }
+        longitude: { type: number, nullable: true }
+        tags:
+          type: array
+          description: Tag ids.
+          items: { type: integer }
+        config_version: { type: integer }
+        urls:
+          description: Public playback URLs. Present on detail.
+          allOf: [{ $ref: '#/components/schemas/PlaybackUrls' }]
+    StreamList:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Stream' }
+        meta: { $ref: '#/components/schemas/Pagination' }
+    StreamEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Stream' }
+    ClipStreamRef:
+      type: object
+      required: [id, name, title]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        title: { type: string }
+    ClipMedia:
+      type: object
+      required: [video, download, thumbnail, sprite, expires_at]
+      properties:
+        video: { type: string, format: uri, nullable: true }
+        download: { type: string, format: uri, nullable: true }
+        thumbnail: { type: string, format: uri, nullable: true }
+        sprite:
+          type: object
+          nullable: true
+          properties:
+            url: { type: string, format: uri, nullable: true }
+            frames: { type: integer, nullable: true }
+            interval: { type: number, nullable: true }
+            tile_width: { type: integer, nullable: true }
+            tile_height: { type: integer, nullable: true }
+            columns: { type: integer, nullable: true }
+            rows: { type: integer, nullable: true }
+            width: { type: integer, nullable: true }
+            height: { type: integer, nullable: true }
+            duration: { type: number, nullable: true }
+            format: { type: string, nullable: true }
+        expires_at: { type: string, format: date-time }
+    Clip:
+      type: object
+      required: [id, name, stream, start, end, duration, restricted, draft, tags, status]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        stream:
+          description: Null for imported clips.
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/ClipStreamRef' }]
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        duration: { type: integer, description: Seconds. }
+        timelapse: { type: integer }
+        restricted: { type: boolean }
+        draft: { type: boolean }
+        thumbnail_time: { type: string, format: date-time, nullable: true }
+        thumbnail_custom: { type: boolean }
+        tags:
+          type: array
+          description: Tag ids.
+          items: { type: integer }
+        status: { type: string, enum: [draft, pending, processing, completed, failed] }
+        status_detail: { type: string, description: Sanitized code, present on failed. }
+        size: { type: integer, nullable: true }
+        created_by: { type: integer, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        media:
+          description: Only with include=media.
+          allOf: [{ $ref: '#/components/schemas/ClipMedia' }]
+    ClipList:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Clip' }
+        meta: { $ref: '#/components/schemas/Pagination' }
+    ClipEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Clip' }
+    ClipMediaEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/ClipMedia' }
