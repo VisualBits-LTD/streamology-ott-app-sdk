@@ -1,0 +1,55 @@
+import "pkg:/source/api/ApiClient.bs"
+import "pkg:/source/config/AppConfig.bs"
+import "pkg:/source/auth/Session.bs"
+import "pkg:/source/domain/Rails.bs"
+
+' One-shot background task: all network I/O happens here, never on the render thread.
+' Create a fresh ApiTask per call, set `request`, observe `result`, then set control = "RUN".
+sub init()
+    m.top.functionName = "execute"
+end sub
+
+sub execute()
+    req = m.top.request
+    cfg = LoadAppConfig()
+    if not cfg.ok then
+        m.top.result = { ok: false, error: { kind: "ConfigError", message: cfg.message } }
+        return
+    end if
+    client = new ApiClient({
+        baseUrl: cfg.config.baseUrl
+        tokenProvider: SessionToken
+        timeoutSeconds: cfg.config.timeoutSeconds
+    })
+    out = invalid
+    op = req.op
+    if op = "login" then
+        r = client.login(req.username, req.password)
+        if r.ok then
+            SessionSave(req.username, r.data.token, Int(r.data.expires_in))
+            out = { ok: true }
+        else
+            out = r
+        end if
+    else if op = "home" then
+        out = BuildHomeRails(client, cfg.config.features)
+    else if op = "search" then
+        out = SearchItems(client, req.query, cfg.config.features)
+    else if op = "getStream" then
+        r = client.getStream(req.name)
+        out = r
+        if r.ok then out = { ok: true, stream: r.data.data, offline: StreamIsOffline(r.data.data) }
+    else if op = "getClip" then
+        r = client.getClip(req.id)
+        out = r
+        if r.ok then out = { ok: true, clip: r.data.data }
+    else if op = "getClipMedia" then
+        r = client.getClipMedia(req.id)
+        out = r
+        if r.ok then out = { ok: true, media: r.data.data }
+    else
+        out = { ok: false, error: { kind: "InvalidArgument", message: "unknown op" } }
+    end if
+    out.op = op
+    m.top.result = out
+end sub

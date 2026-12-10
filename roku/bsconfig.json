@@ -1,0 +1,10 @@
+{
+  "rootDir": "src",
+  "stagingDir": "build/stage",
+  "files": ["manifest", "source/**/*", "components/**/*", "images/**/*"],
+  "createPackage": false,
+  "sourceMap": false,
+  "plugins": ["@rokucommunity/bslint"],
+  "diagnosticFilters": [],
+  "autoImportComponentScript": false
+}

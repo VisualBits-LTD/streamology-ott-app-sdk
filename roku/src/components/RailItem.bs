@@ -1,0 +1,6 @@
+sub onContentSet()
+    c = m.top.itemContent
+    if c = invalid then return
+    m.top.findNode("poster").uri = c.hdPosterUrl
+    m.top.findNode("title").text = c.title
+end sub

@@ -1,0 +1,84 @@
+import "pkg:/source/ui/Tasks.bs"
+
+sub init()
+    m.video = m.top.findNode("video")
+    m.video.observeField("state", "onState")
+    m.retried = false
+end sub
+
+sub focusIn()
+    m.video.setFocus(true)
+end sub
+
+sub onRequest()
+    m.retried = false
+    reload()
+end sub
+
+sub reload()
+    req = m.top.request
+    m.top.findNode("status").visible = true
+    if req.kind = "clip" then
+        ' Signed media URLs expire: always fetch them at play time, never cache them.
+        m.task = RunApi({ op: "getClipMedia", id: req.id }, "onMedia")
+    else
+        play(req.url)
+    end if
+end sub
+
+sub onMedia()
+    r = m.task.result
+    if not r.ok then
+        m.top.error = r.error
+        return
+    end if
+    if r.media.video = invalid then
+        m.top.error = { kind: "PlaybackError", message: "no playable media" }
+        return
+    end if
+    play(r.media.video)
+end sub
+
+sub play(url as string)
+    c = CreateObject("roSGNode", "ContentNode")
+    c.url = url
+    c.title = m.top.request.title
+    c.streamFormat = "hls"
+    c.live = (m.top.request.kind = "stream")
+    m.video.content = c
+    m.video.control = "play"
+    m.video.setFocus(true)
+end sub
+
+sub stop()
+    m.video.control = "stop"
+end sub
+
+sub onState()
+    state = m.video.state
+    if state = "playing" or state = "buffering" then
+        m.top.findNode("status").visible = false
+    else if state = "error" then
+        m.video.control = "stop"
+        if m.top.request.kind = "stream" then
+            m.top.error = { kind: "StreamOffline" }
+        else if not m.retried then
+            ' One silent retry with a freshly signed URL covers an expired signature.
+            m.retried = true
+            reload()
+        else
+            m.top.error = { kind: "PlaybackError", message: "playback failed" }
+        end if
+    else if state = "finished" then
+        m.top.back = true
+    end if
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if press and key = "back" then
+        m.video.control = "stop"
+        m.top.back = true
+        return true
+    end if
+    return false
+end function

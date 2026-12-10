@@ -1,0 +1,83 @@
+import "pkg:/source/ui/Tasks.bs"
+
+sub init()
+    m.results = m.top.findNode("results")
+    m.results.observeField("itemSelected", "onItem")
+    m.query = ""
+    m.ids = []
+end sub
+
+sub focusIn()
+    m.results.setFocus(true)
+    if m.query = "" then openKeyboard()
+end sub
+
+sub reload()
+    if m.query <> "" then runSearch()
+end sub
+
+sub openKeyboard()
+    d = CreateObject("roSGNode", "KeyboardDialog")
+    d.title = "Search"
+    d.text = m.query
+    d.buttons = ["Search", "Cancel"]
+    m.dialog = d
+    d.observeField("buttonSelected", "onDialog")
+    m.top.getScene().dialog = d
+end sub
+
+sub onDialog()
+    d = m.dialog
+    pressed = d.buttonSelected
+    text = d.text
+    d.close = true
+    if pressed = 0 and text <> "" then
+        m.query = text
+        runSearch()
+    else if m.query = "" then
+        m.top.back = true
+    end if
+    m.results.setFocus(true)
+end sub
+
+sub runSearch()
+    m.top.findNode("status").text = "Searching…"
+    m.task = RunApi({ op: "search", query: m.query }, "onResults")
+end sub
+
+sub onResults()
+    r = m.task.result
+    if not r.ok then
+        m.top.error = r.error
+        return
+    end if
+    root = CreateObject("roSGNode", "ContentNode")
+    m.ids = [""]
+    n = root.createChild("ContentNode")
+    n.title = "New search…"
+    for each it in r.items
+        n = root.createChild("ContentNode")
+        n.title = it.title
+        m.ids.Push(it.id)
+    end for
+    m.results.content = root
+    m.top.findNode("status").text = r.items.Count().ToStr() + " results for “" + m.query + "”"
+    m.results.setFocus(true)
+end sub
+
+sub onItem()
+    i = m.results.itemSelected
+    if i = 0 then
+        openKeyboard()
+    else
+        m.top.selected = m.ids[i]
+    end if
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if press and key = "back" then
+        m.top.back = true
+        return true
+    end if
+    return false
+end function

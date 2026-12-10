@@ -1,0 +1,61 @@
+' Loads the branding/config produced by `make build` from app.config.json
+' (validated there against app.config.schema.json). The file holds no secrets by schema.
+' Returns { ok: true, config } or { ok: false, message }.
+import "pkg:/source/Utils.bs"
+
+function LoadAppConfig(path = "pkg:/config/app.config.json" as string) as object
+    text = ReadAsciiFile(path)
+    if text = "" then return { ok: false, message: "missing " + path }
+    return ParseAppConfig(text)
+end function
+
+function ParseAppConfig(text as string) as object
+    raw = ParseJson(text)
+    if type(raw) <> "roAssociativeArray" then return { ok: false, message: "config is not a JSON object" }
+    if not OttIsString(raw.appName) or not OttIsString(raw.version) then
+        return { ok: false, message: "config needs appName and version" }
+    end if
+    if type(raw.proxy) <> "roAssociativeArray" then return { ok: false, message: "config needs proxy.baseUrl" }
+    base = raw.proxy.baseUrl
+    if not OttIsString(base) then return { ok: false, message: "config needs proxy.baseUrl" }
+    if Left(LCase(base), 8) <> "https://" then return { ok: false, message: "proxy.baseUrl must be https" }
+    if type(raw.branding) <> "roAssociativeArray" then return { ok: false, message: "config needs branding" }
+
+    branding = raw.branding
+    primary = ConfigColor(branding.primaryColor, "0x0B5FFFFF")
+    config = {
+        appName: raw.appName
+        version: raw.version
+        baseUrl: base
+        timeoutSeconds: 15
+        colors: {
+            primary: primary
+            accent: ConfigColor(branding.accentColor, primary)
+            background: ConfigColor(branding.backgroundColor, "0x101418FF")
+        }
+        features: { liveStreams: true, clips: true, mediaFiles: true, tagRails: true, search: true }
+        supportUrl: ""
+        diagnostics: false
+    }
+    if OttIsNumber(raw.proxy.timeoutSeconds) then
+        config.timeoutSeconds = raw.proxy.timeoutSeconds
+    end if
+    if type(raw.features) = "roAssociativeArray" then
+        for each key in config.features
+            if OttIsBool(raw.features[key]) then config.features[key] = raw.features[key]
+        end for
+    end if
+    if OttIsAA(raw.support) then
+        if OttIsString(raw.support.url) then config.supportUrl = raw.support.url
+    end if
+    if OttIsBool(raw.diagnostics) then config.diagnostics = raw.diagnostics
+    return { ok: true, config: config }
+end function
+
+' "#RRGGBB" -> Roku "0xRRGGBBFF".
+function ConfigColor(value as dynamic, fallback as string) as string
+    if OttIsString(value) then
+        if Len(value) = 7 and Left(value, 1) = "#" then return "0x" + UCase(Mid(value, 2)) + "FF"
+    end if
+    return fallback
+end function

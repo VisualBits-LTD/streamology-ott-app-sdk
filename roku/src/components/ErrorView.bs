@@ -1,0 +1,43 @@
+import "pkg:/source/domain/ErrorMessages.bs"
+
+sub init()
+    m.buttons = m.top.findNode("buttons")
+    m.buttons.observeField("buttonSelected", "onButton")
+    m.top.findNode("bg").color = m.global.config.colors.background
+    m.actions = []
+end sub
+
+sub onError()
+    d = DescribeError(m.top.error)
+    m.top.findNode("title").text = d.title
+    m.top.findNode("message").text = d.message
+    labels = []
+    m.actions = []
+    if d.retry then
+        labels.Push("Try again")
+        m.actions.Push("retry")
+    end if
+    if d.signIn then
+        labels.Push("Sign in")
+        m.actions.Push("signin")
+    end if
+    labels.Push("Back")
+    m.actions.Push("back")
+    m.buttons.buttons = labels
+end sub
+
+sub focusIn()
+    m.buttons.setFocus(true)
+end sub
+
+sub onButton()
+    m.top.action = m.actions[m.buttons.buttonSelected]
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if press and key = "back" then
+        m.top.action = "back"
+        return true
+    end if
+    return false
+end function

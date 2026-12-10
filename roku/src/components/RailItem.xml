@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="RailItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="onContentSet" />
+        <field id="width" type="float" alias="card.width" />
+        <field id="height" type="float" alias="card.height" />
+    </interface>
+    <script type="text/brightscript" uri="RailItem.bs" />
+    <children>
+        <Rectangle id="card" color="0x1E252CFF">
+            <Poster id="poster" width="320" height="180" loadDisplayMode="scaleToZoom" />
+            <Label id="title" translation="12,184" width="296" height="34" font="font:SmallSystemFont" color="0xFFFFFFFF" />
+        </Rectangle>
+    </children>
+</component>

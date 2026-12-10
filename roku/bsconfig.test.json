@@ -1,0 +1,44 @@
+{
+  "extends": "bsconfig.json",
+  "stagingDir": "build/test-stage",
+  "files": [
+    "manifest",
+    "source/**/*",
+    "components/**/*",
+    "images/**/*",
+    {
+      "src": "../tests/**/*.bs",
+      "dest": "source/tests"
+    },
+    {
+      "src": "../../fixtures/mock-proxy/*.json",
+      "dest": "source/tests/fixtures"
+    },
+    {
+      "src": "../../examples/config/roku.app.config.json",
+      "dest": "source/tests/fixtures/roku.app.config.json"
+    },
+    {
+      "src": "../../contract/openapi.yaml",
+      "dest": "source/tests/fixtures/openapi.yaml"
+    },
+    {
+      "src": "../build/generated/app.config.json",
+      "dest": "config/app.config.json"
+    }
+  ],
+  "plugins": [
+    "@rokucommunity/bslint",
+    "rooibos-roku"
+  ],
+  "rooibos": {
+    "showOnlyFailures": false,
+    "catchCrashes": true,
+    "lineWidth": 120
+  },
+  "diagnosticFilters": [
+    {
+      "src": "**/node_modules/**"
+    }
+  ]
+}

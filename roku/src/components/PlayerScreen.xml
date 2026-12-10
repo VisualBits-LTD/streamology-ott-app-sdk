@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="PlayerScreen" extends="Group">
+    <interface>
+        <!-- { kind: "stream"|"clip", id, title, url } ; clips resolve fresh signed URLs first. -->
+        <field id="request" type="assocarray" onChange="onRequest" />
+        <field id="back" type="boolean" alwaysNotify="true" />
+        <field id="error" type="assocarray" alwaysNotify="true" />
+        <function name="focusIn" />
+        <function name="reload" />
+        <function name="stop" />
+    </interface>
+    <script type="text/brightscript" uri="PlayerScreen.bs" />
+    <children>
+        <Rectangle color="0x000000FF" width="1920" height="1080" />
+        <Label id="status" translation="0,500" width="1920" horizAlign="center" font="font:MediumSystemFont" color="0xFFFFFFFF" text="Loading…" />
+        <Video id="video" width="1920" height="1080" />
+    </children>
+</component>

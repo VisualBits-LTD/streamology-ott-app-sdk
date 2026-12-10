@@ -1,0 +1,9 @@
+' Starts a one-shot ApiTask. The caller must keep the returned node referenced (e.g. m.task)
+' until `callback` (a sub in the caller's component script) fires with the result.
+function RunApi(request as object, callback as string) as object
+    task = CreateObject("roSGNode", "ApiTask")
+    task.request = request
+    task.observeField("result", callback)
+    task.control = "RUN"
+    return task
+end function

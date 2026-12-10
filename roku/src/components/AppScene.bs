@@ -1,0 +1,154 @@
+import "pkg:/source/auth/Session.bs"
+
+' Owns navigation. Screens never talk to each other: they set interface fields and this scene
+' routes them. m.stack holds screen ids, top of stack is the visible screen; the error view is an
+' overlay that remembers the screen it can retry (m.errorFrom).
+sub init()
+    cfg = m.global.config
+    m.top.findNode("bg").color = cfg.colors.background
+    m.names = ["login", "home", "detail", "search", "settings", "player"]
+    m.stack = []
+    m.errorFrom = ""
+    m.beaconSent = false
+    m.pendingLaunch = invalid
+
+    for each n in m.names
+        s = m.top.findNode(n)
+        s.observeField("error", "onScreenError")
+        s.observeField("back", "onBack")
+    end for
+    m.top.findNode("login").observeField("signedIn", "onSignedIn")
+    home = m.top.findNode("home")
+    home.observeField("selected", "onSelected")
+    home.observeField("navigate", "onNavigate")
+    home.observeField("loaded", "onHomeLoaded")
+    m.top.findNode("search").observeField("selected", "onSelected")
+    m.top.findNode("detail").observeField("play", "onPlay")
+    m.top.findNode("settings").observeField("signOut", "onSignOut")
+    m.top.findNode("errorView").observeField("action", "onErrorAction")
+
+    if m.global.configError <> "" then
+        showError({ kind: "ConfigError", message: m.global.configError })
+        return
+    end if
+    if SessionToken() = "" then
+        push("login")
+    else
+        startHome()
+    end if
+end sub
+
+sub startHome()
+    m.stack = []
+    push("home")
+    m.top.findNode("home").callFunc("reload")
+end sub
+
+sub push(name as string)
+    m.stack.Push(name)
+    show(name)
+end sub
+
+sub show(name as string)
+    for each n in m.names
+        m.top.findNode(n).visible = (n = name)
+    end for
+    m.top.findNode("errorView").visible = false
+    m.top.findNode(name).callFunc("focusIn")
+end sub
+
+sub onBack()
+    if m.stack.Count() <= 1 then return
+    leaving = m.stack.Pop()
+    if leaving = "player" then m.top.findNode("player").callFunc("stop")
+    show(m.stack[m.stack.Count() - 1])
+end sub
+
+sub onSignedIn()
+    startHome()
+end sub
+
+sub onHomeLoaded()
+    ' Roku certification: signal once the first screen has real content.
+    if not m.beaconSent then
+        m.beaconSent = true
+        m.top.signalBeacon("AppLaunchComplete")
+    end if
+    if m.pendingLaunch <> invalid then
+        id = m.pendingLaunch
+        m.pendingLaunch = invalid
+        openItem(id)
+    end if
+end sub
+
+sub onLaunchContent()
+    id = m.top.launchContent
+    if id = "" then return
+    if m.stack.Count() > 0 and m.stack[0] = "home" then
+        openItem(id)
+    else
+        m.pendingLaunch = id
+    end if
+end sub
+
+sub onSelected(event as object)
+    openItem(event.getData())
+end sub
+
+sub openItem(id as string)
+    if SessionToken() = "" then return
+    d = m.top.findNode("detail")
+    d.itemId = id
+    push("detail")
+end sub
+
+sub onNavigate(event as object)
+    push(event.getData())
+end sub
+
+sub onPlay(event as object)
+    p = m.top.findNode("player")
+    p.request = event.getData()
+    push("player")
+end sub
+
+sub onSignOut()
+    SessionClear()
+    m.stack = []
+    push("login")
+end sub
+
+sub onScreenError(event as object)
+    m.errorFrom = ""
+    for each n in m.names
+        if m.top.findNode(n).isSameNode(event.getRoSGNode()) then m.errorFrom = n
+    end for
+    showError(event.getData())
+end sub
+
+sub showError(error as object)
+    for each n in m.names
+        m.top.findNode(n).visible = false
+    end for
+    ev = m.top.findNode("errorView")
+    ev.error = error
+    ev.visible = true
+    ev.callFunc("focusIn")
+end sub
+
+sub onErrorAction(event as object)
+    action = event.getData()
+    from = m.errorFrom
+    if action = "signin" then
+        onSignOut()
+    else if action = "retry" and from <> "" then
+        show(from)
+        m.top.findNode(from).callFunc("reload")
+    else if m.stack.Count() > 1 then
+        ' Back: leave the failing screen, return to the previous one.
+        if m.stack[m.stack.Count() - 1] = from then m.stack.Pop()
+        show(m.stack[m.stack.Count() - 1])
+    else if m.stack.Count() = 1 then
+        show(m.stack[0])
+    end if
+end sub

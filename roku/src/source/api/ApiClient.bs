@@ -1,0 +1,366 @@
+import "pkg:/source/api/ApiSchema.bs"
+import "pkg:/source/Utils.bs"
+
+' Hand-written client for the Streamology SDK proxy (contract/openapi.yaml, API v2 only).
+'
+' Semantics follow Console-UI/src/sdk:
+'   - baseUrl + bearer token provider (a function returning the viewer token, or "")
+'   - every call returns { ok: true, data, status } or { ok: false, error }
+'   - error.kind is one of:
+'       "ApiError"                 non-2xx; carries status, code (stable RFC 9457 code), title, detail, errors
+'       "NetworkError"             no HTTP response (offline, DNS, TLS, timeout)
+'       "ResponseValidationError"  2xx whose body does not match the contract
+'       "InvalidArgument"          bad caller input rejected before any request
+'
+' The transport is injectable (function(request) as object) so tests run the same client
+' logic against fixtures; HttpTransport() is the real roUrlTransfer implementation.
+class ApiClient
+    baseUrl as string
+    tokenProvider as dynamic
+    transport as dynamic
+    timeoutSeconds as integer
+    maxRetries as integer
+    retryDelayMs as integer
+
+    ' options: baseUrl, tokenProvider, transport (optional), timeoutSeconds, maxRetries, retryDelayMs
+    sub new(options as object)
+        baseUrl = options.baseUrl
+        while baseUrl.Len() > 0 and Right(baseUrl, 1) = "/"
+            baseUrl = Left(baseUrl, baseUrl.Len() - 1)
+        end while
+        m.baseUrl = baseUrl
+        m.tokenProvider = options.tokenProvider
+        m.transport = options.transport
+        if m.transport = invalid then m.transport = HttpTransport
+        m.timeoutSeconds = 15
+        if options.timeoutSeconds <> invalid then m.timeoutSeconds = options.timeoutSeconds
+        m.maxRetries = 2
+        if options.maxRetries <> invalid then m.maxRetries = options.maxRetries
+        m.retryDelayMs = 500
+        if options.retryDelayMs <> invalid then m.retryDelayMs = options.retryDelayMs
+    end sub
+
+    ' ---- Auth ----------------------------------------------------------------
+
+    ' POST /auth/login. The password is only ever sent here and never stored.
+    function login(username as string, password as string) as object
+        if username = "" or password = "" then
+            return Api_fail(Api_invalidArgument("username and password are required"))
+        end if
+        r = m.send("POST", "/auth/login", [], FormatJson({ username: username, password: password }), false, 0)
+        if not r.ok then return r
+        d = r.data
+        if not OttIsAA(d) then
+            return Api_fail(Api_validationError("/auth/login", "login response is not an object"))
+        end if
+        if not OttIsString(d.token) then
+            return Api_fail(Api_validationError("/auth/login", "login response has no token"))
+        end if
+        if d.token = "" then
+            return Api_fail(Api_validationError("/auth/login", "login response has an empty token"))
+        end if
+        if not OttIsNumber(d.expires_in) then
+            return Api_fail(Api_validationError("/auth/login", "login response has no expires_in"))
+        end if
+        return r
+    end function
+
+    ' ---- Streams -------------------------------------------------------------
+
+    ' opts: page, results, tag, tags (array), tagMatch ("all"|"any"), search
+    function listStreams(opts = {} as object) as object
+        q = Api_pageQuery(opts)
+        Api_addTagQuery(q, opts)
+        Api_addIf(q, "search", opts.search)
+        r = m.get("/streams", q)
+        if not r.ok then return r
+        return m.checkList(r, "/streams", "Stream")
+    end function
+
+    function getStream(name as string) as object
+        p = Api_pathParam(name, "name")
+        if p.error <> invalid then return Api_fail(p.error)
+        r = m.get("/streams/" + p.value, [])
+        if not r.ok then return r
+        return m.checkEnvelope(r, "/streams/{name}", "Stream")
+    end function
+
+    ' ---- Clips ---------------------------------------------------------------
+
+    ' opts: page, results, stream, tag, tags, tagMatch, q, include ("media")
+    function listClips(opts = {} as object) as object
+        q = Api_pageQuery(opts)
+        Api_addIf(q, "stream", opts.stream)
+        Api_addTagQuery(q, opts)
+        Api_addIf(q, "q", opts.q)
+        Api_addIf(q, "include", opts.include)
+        r = m.get("/clips", q)
+        if not r.ok then return r
+        return m.checkList(r, "/clips", "Clip")
+    end function
+
+    function getClip(id as dynamic) as object
+        p = Api_pathParam(id, "id")
+        if p.error <> invalid then return Api_fail(p.error)
+        r = m.get("/clips/" + p.value, [])
+        if not r.ok then return r
+        return m.checkEnvelope(r, "/clips/{id}", "Clip")
+    end function
+
+    ' Signed, expiring URLs: never cache; call again after data.expires_at.
+    function getClipMedia(id as dynamic) as object
+        p = Api_pathParam(id, "id")
+        if p.error <> invalid then return Api_fail(p.error)
+        r = m.get("/clips/" + p.value + "/media", [])
+        if not r.ok then return r
+        return m.checkEnvelope(r, "/clips/{id}/media", "ClipMedia")
+    end function
+
+    ' ---- Core ----------------------------------------------------------------
+
+    function get(path as string, query as object) as object
+        return m.send("GET", path, query, invalid, true, m.maxRetries)
+    end function
+
+    ' Sends one logical request, retrying only idempotent failures (network, 429, 502-504).
+    function send(method as string, path as string, query as object, body as dynamic, authenticated as boolean, retries as integer) as object
+        headers = { "Accept": "application/json" }
+        if authenticated then
+            token = ""
+            if m.tokenProvider <> invalid then token = m.tokenProvider()
+            if token = invalid or token = "" then
+                ' Fail locally: never send an unauthenticated request to a protected route.
+                return Api_fail(Api_apiError(401, "unauthenticated", "Unauthenticated", "No viewer token", invalid))
+            end if
+            headers["Authorization"] = "Bearer " + token
+        end if
+        if body <> invalid then headers["Content-Type"] = "application/json"
+
+        req = {
+            method: method
+            url: m.baseUrl + path + Api_queryString(query)
+            headers: headers
+            body: body
+            timeoutSeconds: m.timeoutSeconds
+        }
+
+        attempt = 0
+        result = invalid
+        while result = invalid
+            result = Api_interpret(m.transport(req), path)
+            if not result.ok then
+                retryable = result.error.kind = "NetworkError"
+                if result.error.kind = "ApiError" then
+                    st = result.error.status
+                    retryable = st = 429 or st = 502 or st = 503 or st = 504
+                end if
+                if retryable and attempt < retries then
+                    attempt = attempt + 1
+                    if m.retryDelayMs > 0 then sleep(m.retryDelayMs * attempt)
+                    result = invalid
+                end if
+            end if
+        end while
+        return result
+    end function
+
+    function checkList(r as object, path as string, schemaName as string) as object
+        d = r.data
+        if type(d) <> "roAssociativeArray" then return Api_fail(Api_validationError(path, "expected an object"))
+        if type(d.data) <> "roArray" or type(d.meta) <> "roAssociativeArray" then
+            return Api_fail(Api_validationError(path, "expected { data: [], meta: {} }"))
+        end if
+        msg = Api_missingKeys(d.meta, "Pagination")
+        if msg <> "" then return Api_fail(Api_validationError(path, "meta: " + msg))
+        for each item in d.data
+            msg = Api_missingKeys(item, schemaName)
+            if msg <> "" then return Api_fail(Api_validationError(path, schemaName + ": " + msg))
+        end for
+        return r
+    end function
+
+    function checkEnvelope(r as object, path as string, schemaName as string) as object
+        d = r.data
+        if type(d) <> "roAssociativeArray" then return Api_fail(Api_validationError(path, "expected an object"))
+        if type(d.data) <> "roAssociativeArray" then
+            return Api_fail(Api_validationError(path, "expected { data: {} }"))
+        end if
+        msg = Api_missingKeys(d.data, schemaName)
+        if msg <> "" then return Api_fail(Api_validationError(path, schemaName + ": " + msg))
+        return r
+    end function
+end class
+
+' ---- Helpers (no client state) ----
+
+
+function Api_interpret(res as dynamic, path as string) as object
+    reason = "request failed"
+    failed = false
+    if res = invalid then
+        failed = true
+    else if res.networkError <> invalid then
+        failed = true
+        reason = res.networkError
+    else if res.status = invalid then
+        failed = true
+    else if res.status <= 0 then
+        failed = true
+    end if
+    if failed then return Api_fail({ kind: "NetworkError", message: reason })
+    status = res.status
+    parsed = invalid
+    if res.body <> invalid and res.body <> "" then parsed = ParseJson(res.body)
+    if status >= 200 and status < 300 then
+        if parsed = invalid then
+            return Api_fail(Api_validationError(path, "response body is not valid JSON"))
+        end if
+        return { ok: true, status: status, data: parsed, etag: Api_header(res, "etag") }
+    end if
+    code = Api_codeForStatus(status)
+    title = ""
+    detail = ""
+    errors = invalid
+    if type(parsed) = "roAssociativeArray" then
+        if OttIsString(parsed.code) then code = parsed.code
+        if OttIsString(parsed.title) then title = parsed.title
+        if OttIsString(parsed.detail) then detail = parsed.detail
+        errors = parsed.errors
+    end if
+    ' Gateway failures all collapse to service_unavailable (proxy/CONTRACT.md).
+    if status = 502 or status = 503 or status = 504 then code = "service_unavailable"
+    return Api_fail(Api_apiError(status, code, title, detail, errors))
+end function
+
+function Api_codeForStatus(status as integer) as string
+    if status = 400 then return "bad_request"
+    if status = 401 then return "unauthenticated"
+    if status = 403 then return "forbidden"
+    if status = 404 then return "not_found"
+    if status = 405 then return "method_not_allowed"
+    if status = 409 then return "conflict"
+    if status = 412 then return "precondition_failed"
+    if status = 422 then return "validation_failed"
+    if status = 428 then return "precondition_required"
+    if status = 429 then return "rate_limited"
+    if status = 503 then return "service_unavailable"
+    return "server_error"
+end function
+
+function Api_header(res as object, name as string) as dynamic
+    if res.headers = invalid then return invalid
+    for each k in res.headers
+        if LCase(k) = name then return res.headers[k]
+    end for
+    return invalid
+end function
+
+function Api_apiError(status as integer, code as string, title as string, detail as string, errors as dynamic) as object
+    return { kind: "ApiError", status: status, code: code, title: title, detail: detail, errors: errors }
+end function
+
+function Api_validationError(path as string, message as string) as object
+    return { kind: "ResponseValidationError", path: path, message: message }
+end function
+
+function Api_invalidArgument(message as string) as object
+    return { kind: "InvalidArgument", message: message }
+end function
+
+function Api_fail(error as object) as object
+    return { ok: false, error: error }
+end function
+
+function Api_missingKeys(obj as dynamic, schemaName as string) as string
+    if type(obj) <> "roAssociativeArray" then return "not an object"
+    missing = []
+    for each key in ApiSchema().required[schemaName]
+        if not obj.DoesExist(key) then missing.Push(key)
+    end for
+    if missing.Count() > 0 then return "missing " + missing.Join(",")
+    return ""
+end function
+
+' Mirrors the proxy path-parameter rule: [A-Za-z0-9._-]+ only, so nothing odd reaches Console.
+function Api_pathParam(value as dynamic, label as string) as object
+    s = ""
+    if OttIsString(value) then
+        s = value
+    else if OttIsNumber(value) then
+        s = Str(value).Trim()
+    end if
+    rx = CreateObject("roRegex", "^[A-Za-z0-9._-]+$", "")
+    if s = "" or not rx.IsMatch(s) or s = "." or s = ".." then
+        return { error: Api_invalidArgument("invalid " + label) }
+    end if
+    return { value: s }
+end function
+
+function Api_pageQuery(opts as object) as object
+    q = []
+    Api_addIf(q, "page", opts.page)
+    Api_addIf(q, "results", opts.results)
+    return q
+end function
+
+sub Api_addTagQuery(q as object, opts as object)
+    Api_addIf(q, "tag", opts.tag)
+    if opts.tags <> invalid then
+        for each t in opts.tags
+            q.Push({ k: "tags[]", v: t })
+        end for
+    end if
+    Api_addIf(q, "tag_match", opts.tagMatch)
+end sub
+
+sub Api_addIf(q as object, key as string, value as dynamic)
+    if value = invalid then return
+    if OttIsString(value) then
+        if value = "" then return
+        q.Push({ k: key, v: value })
+    else
+        q.Push({ k: key, v: Str(value).Trim() })
+    end if
+end sub
+
+function Api_queryString(q as object) as string
+    if q = invalid or q.Count() = 0 then return ""
+    esc = CreateObject("roUrlTransfer")
+    parts = []
+    for each p in q
+        parts.Push(esc.Escape(p.k) + "=" + esc.Escape(p.v))
+    end for
+    return "?" + parts.Join("&")
+end function
+
+
+' Real transport. Blocking: call from a Task thread only, never the render thread.
+function HttpTransport(req as object) as object
+    port = CreateObject("roMessagePort")
+    xfer = CreateObject("roUrlTransfer")
+    xfer.SetMessagePort(port)
+    xfer.SetUrl(req.url)
+    xfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
+    xfer.InitClientCertificates()
+    xfer.RetainBodyOnError(true)
+    xfer.EnableEncodings(true)
+    for each name in req.headers
+        xfer.AddHeader(name, req.headers[name])
+    end for
+    if req.method = "POST" then
+        xfer.SetRequest("POST")
+        started = xfer.AsyncPostFromString(req.body)
+    else
+        started = xfer.AsyncGetToString()
+    end if
+    if not started then return { networkError: "could not start request" }
+    msg = wait(req.timeoutSeconds * 1000, port)
+    if msg = invalid then
+        xfer.AsyncCancel()
+        return { networkError: "timeout" }
+    end if
+    if type(msg) <> "roUrlEvent" then return { networkError: "unexpected event" }
+    code = msg.GetResponseCode()
+    if code < 0 then return { networkError: msg.GetFailureReason() }
+    return { status: code, headers: msg.GetResponseHeaders(), body: msg.GetString() }
+end function

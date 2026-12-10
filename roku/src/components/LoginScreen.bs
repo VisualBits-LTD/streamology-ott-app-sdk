@@ -1,0 +1,90 @@
+import "pkg:/source/ui/Tasks.bs"
+
+' Credentials are collected on-screen and sent only to POST /auth/login on the proxy.
+' The password is held in memory just long enough to send it, then cleared.
+sub init()
+    m.buttons = m.top.findNode("buttons")
+    m.buttons.observeField("buttonSelected", "onButton")
+    m.top.findNode("title").text = "Sign in to " + m.global.config.appName
+    m.username = ""
+    m.password = ""
+    m.busy = false
+    refresh()
+end sub
+
+sub focusIn()
+    m.buttons.setFocus(true)
+end sub
+
+sub refresh()
+    user = m.username
+    if user = "" then user = "(not set)"
+    pw = "(not set)"
+    if m.password <> "" then pw = String(Len(m.password), "*")
+    m.buttons.buttons = ["Username: " + user, "Password: " + pw, "Sign in"]
+end sub
+
+sub onButton()
+    if m.busy then return
+    i = m.buttons.buttonSelected
+    if i = 0 then
+        openKeyboard("Username", m.username, false, "onUsername")
+    else if i = 1 then
+        openKeyboard("Password", m.password, true, "onPassword")
+    else
+        submit()
+    end if
+end sub
+
+sub openKeyboard(title as string, text as string, secure as boolean, callback as string)
+    d = CreateObject("roSGNode", "KeyboardDialog")
+    d.title = title
+    d.text = text
+    d.buttons = ["OK", "Cancel"]
+    d.textEditBox.secureMode = secure
+    m.dialog = d
+    m.dialogCallback = callback
+    d.observeField("buttonSelected", "onDialog")
+    m.top.getScene().dialog = d
+end sub
+
+sub onDialog()
+    d = m.dialog
+    if d.buttonSelected = 0 then
+        if m.dialogCallback = "onUsername" then
+            m.username = d.text
+        else
+            m.password = d.text
+        end if
+    end if
+    d.close = true
+    refresh()
+    m.buttons.setFocus(true)
+end sub
+
+sub submit()
+    if m.username = "" or m.password = "" then
+        m.top.findNode("message").text = "Enter your username and password."
+        return
+    end if
+    m.busy = true
+    m.top.findNode("message").text = "Signing in…"
+    m.task = RunApi({ op: "login", username: m.username, password: m.password }, "onLogin")
+    m.password = ""
+    refresh()
+end sub
+
+sub onLogin()
+    m.busy = false
+    r = m.task.result
+    if r.ok then
+        m.top.findNode("message").text = ""
+        m.top.signedIn = true
+    else if r.error.kind = "ApiError" and r.error.status = 401 then
+        m.top.findNode("message").text = "Wrong username or password."
+        m.buttons.setFocus(true)
+    else
+        m.top.findNode("message").text = ""
+        m.top.error = r.error
+    end if
+end sub
