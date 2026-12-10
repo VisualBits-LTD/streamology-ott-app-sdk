@@ -1,0 +1,49 @@
+# XcodeGen spec. The .xcodeproj is generated (never committed or hand-edited): `make bootstrap COMPONENT=ios`.
+name: OTTApp
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGNING_ALLOWED: "NO" # signing and provisioning are the customer's, never done in CI
+packages:
+  OTTKit:
+    path: Packages/OTTKit
+targets:
+  OTTApp:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - path: generated/Brand/BrandConfig.swift
+      - path: generated/Brand/Brand.xcassets
+        buildPhase: resources
+    dependencies:
+      - package: OTTKit
+    configFiles:
+      Debug: generated/Brand/Brand.xcconfig
+      Release: generated/Brand/Brand.xcconfig
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: $(OTT_APP_NAME)
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        CURRENT_PROJECT_VERSION: "1"
+    info:
+      path: App/Info.plist
+      properties:
+        # Audio background mode is required for Picture in Picture and background audio.
+        UIBackgroundModes: [audio]
+schemes:
+  OTTApp:
+    build:
+      targets:
+        OTTApp: all

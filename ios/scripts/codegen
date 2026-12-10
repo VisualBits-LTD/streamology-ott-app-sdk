@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Regenerates ios/generated/OTTGeneratedAPI from contract/openapi.yaml with a pinned OpenAPI
+# Generator (Docker). Runs on Linux or macOS. Never hand-edit the output; change the contract
+# and rerun.
+#   scripts/codegen           regenerate in place
+#   scripts/codegen --check   regenerate and fail if the result differs from what is committed
+set -euo pipefail
+
+GEN_VERSION="7.10.0"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$HERE/.." && pwd)"
+OUT="$HERE/generated/OTTGeneratedAPI"
+PROPS="projectName=OTTGeneratedAPI,library=urlsession,useSPMFileStructure=true,swiftPackagePath=Sources/OTTGeneratedAPI,useClasses=false,readonlyProperties=true,hashableModels=true"
+GLOBAL="apiDocs=false,modelDocs=false,apiTests=false,modelTests=false"
+
+if ! command -v docker >/dev/null 2>&1; then
+  echo '{"component":"ios","target":"codegen","status":"blocked","detail":"install Docker to run the pinned OpenAPI Generator"}'
+  exit 2
+fi
+
+rm -rf "$OUT"
+# --skip-validate-spec: the generator's validator rejects a flow-mapping description in the
+# contract (Clip.status_detail); the contract is owned outside ios/. Remove once fixed upstream.
+docker run --rm -v "$ROOT:/w" -u "$(id -u):$(id -g)" "openapitools/openapi-generator-cli:v${GEN_VERSION}" \
+  generate -g swift6 -i /w/contract/openapi.yaml -o /w/ios/generated/OTTGeneratedAPI \
+  --skip-validate-spec --additional-properties="$PROPS" --global-property="$GLOBAL" >/dev/null
+
+# Drop packaging files this template does not use; keep sources and Package.swift.
+rm -rf "$OUT/OTTGeneratedAPI.podspec" "$OUT/Cartfile" "$OUT/git_push.sh" "$OUT/project.yml" \
+  "$OUT/README.md" "$OUT/.gitignore" "$OUT/.swiftformat" "$OUT/.openapi-generator-ignore" \
+  "$OUT/.openapi-generator/FILES"
+cat > "$HERE/generated/GENERATED.md" <<EOF
+# Generated code: do not edit
+
+\`OTTGeneratedAPI/\` is produced by \`ios/scripts/codegen\` (OpenAPI Generator ${GEN_VERSION}, \`swift6\`)
+from \`contract/openapi.yaml\`. Change the contract and rerun \`make codegen COMPONENT=ios\`.
+\`Brand/\` is produced by \`ios/scripts/gen-config\` from \`app.config.json\`.
+EOF
+
+echo '{"check":"ios-codegen","status":"pass","detail":"regenerated ios/generated/OTTGeneratedAPI"}'
+if [ "${1:-}" = "--check" ]; then
+  cd "$ROOT"
+  if [ -n "$(git status --porcelain -- ios/generated/OTTGeneratedAPI ios/generated/GENERATED.md)" ]; then
+    echo '{"check":"ios-codegen-drift","status":"fail","detail":"generated client differs from committed; run make codegen COMPONENT=ios and commit"}'
+    exit 1
+  fi
+  echo '{"check":"ios-codegen-drift","status":"pass","detail":"no drift"}'
+fi
