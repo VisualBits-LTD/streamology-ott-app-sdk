@@ -2,7 +2,8 @@
 # Stable targets, invoked from the repo root as `make <target> COMPONENT=ios`.
 # Xcode work needs macOS; elsewhere those targets print a `blocked` result and exit 0 (never a false pass).
 # First available iPhone simulator (runner images ship different models); override with SIM_DEST.
-SIM_IPHONE := $(shell xcrun simctl list devices available 2>/dev/null | grep '^ *iPhone ' | sed 's/^ *//; s/ ([^)]*).*//' | head -1)
+LP := (
+SIM_IPHONE := $(shell xcrun simctl list devices available 2>/dev/null | awk '/^ *iPhone /{sub(/^ */,"");sub(/ [$(LP)].*/,"");print;exit}')
 SIM_DEST ?= platform=iOS Simulator,name=$(or $(SIM_IPHONE),iPhone 16)
 DERIVED := build
 UNAME := $(shell uname -s)
