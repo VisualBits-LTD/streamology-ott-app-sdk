@@ -17,7 +17,7 @@ build:
 # Local smoke: boots `wrangler dev` with placeholder config and checks an unauthenticated request is rejected.
 smoke:
 	@set -e; \
-	nice -n 19 npx wrangler dev --port 8799 --var CONSOLE_BASE_URL:https://console.example.com --var TOKEN_SIGNING_KEY:SMOKE-KEY --var CONSOLE_APP_TOKEN:SMOKE-TOKEN > .smoke.log 2>&1 & pid=$$!; \
+	nice -n 19 npx wrangler dev --port 8799 --var STREAMOLOGY_API_BASE_URL:https://api.example.com --var TOKEN_SIGNING_KEY:SMOKE-KEY --var STREAMOLOGY_APP_TOKEN:SMOKE-TOKEN > .smoke.log 2>&1 & pid=$$!; \
 	trap 'kill $$pid 2>/dev/null; rm -f .smoke.log' EXIT; \
 	for i in $$(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8799/streams && break; sleep 1; done; \
 	code=$$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8799/streams); \

@@ -1,5 +1,5 @@
 // Integration tests: run the shared proxy/conformance cases against the Worker with
-// a stub Console that serves fixtures/mock-proxy/. Extend this file for custom auth hooks.
+// a stub Streamology API that serves fixtures/mock-proxy/. Extend this file for custom auth hooks.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import cases from "../../conformance/cases.json";
 import worker, { createHandler, type Env } from "../src/index";
@@ -40,8 +40,8 @@ function stubUpstream(stub?: { status?: number; body_fixture?: string; network?:
 
 beforeAll(async () => {
   env = {
-    CONSOLE_BASE_URL: "https://console.test",
-    CONSOLE_APP_TOKEN: APP_TOKEN,
+    STREAMOLOGY_API_BASE_URL: "https://api.test",
+    STREAMOLOGY_APP_TOKEN: APP_TOKEN,
     VIEWER_USERS: JSON.stringify([{ username: cases.config.viewer, password_hash: await hashPassword(PASSWORD) }]),
     TOKEN_SIGNING_KEY: SIGNING_KEY,
     TOKEN_TTL_SECONDS: "3600",
@@ -93,7 +93,7 @@ describe("shared conformance cases", () => {
       } else {
         expect(captured).toHaveLength(1);
         const u = captured[0];
-        expect(u.url.origin).toBe("https://console.test");
+        expect(u.url.origin).toBe("https://api.test");
         expect(u.url.pathname).toBe(c.upstream.path);
         expect(u.url.search.replace(/^\?/, "")).toBe(c.upstream.query ?? "");
         if (c.upstream.attaches_app_token) expect(u.headers.get("Authorization")).toBe(`Bearer ${APP_TOKEN}`);
@@ -175,9 +175,9 @@ describe("additional contract checks", () => {
     expect((await res.json() as any).code).toBe("service_unavailable");
   });
 
-  it("rejects a non-HTTPS CONSOLE_BASE_URL before any upstream call", async () => {
+  it("rejects a non-HTTPS STREAMOLOGY_API_BASE_URL before any upstream call", async () => {
     stubUpstream();
-    const res = await call("GET", "/streams", { headers: await bearer() }, { ...env, CONSOLE_BASE_URL: "http://console.test" });
+    const res = await call("GET", "/streams", { headers: await bearer() }, { ...env, STREAMOLOGY_API_BASE_URL: "http://api.test" });
     expect(res.status).toBe(503);
     expect(captured).toHaveLength(0);
   });

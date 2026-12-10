@@ -26,12 +26,10 @@ java -jar "$JAR" generate \
   -i "$SPEC" \
   -o "$WORK" \
   --library jvm-okhttp4 \
-  --skip-validate-spec \
   --global-property apiTests=false,modelTests=false,apiDocs=false,modelDocs=false \
   --additional-properties=serializationLibrary=kotlinx_serialization,useCoroutines=false,packageName=com.streamology.ott.generated,apiPackage=com.streamology.ott.generated.api,modelPackage=com.streamology.ott.generated.model,enumPropertyNaming=UPPERCASE,omitGradleWrapper=true,sortModelPropertiesByRequiredFlag=true \
   >"$WORK/generator.log" 2>&1 || { cat "$WORK/generator.log"; exit 1; }
 
-# --skip-validate-spec: contract Clip.status_detail has an unquoted comma in a flow mapping (reported to the contract owner); the generator ignores the stray key.
 # Only the sources are kept; the hand-written build.gradle.kts in generated/ stays.
 NEW="$WORK/src/main/kotlin"
 if [ "${1:-}" = "--check" ]; then

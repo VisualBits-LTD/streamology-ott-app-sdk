@@ -3,10 +3,10 @@
 Status: Proposed with the SDK foundation. Both implementations (`cloudflare-worker`, `selfhosted-go`) MUST follow this document and pass `conformance/`.
 
 ## Purpose
-Authenticate viewers, hold the Console app token server-side, and forward allowed read requests to Console API v2. Apps never hold the app token.
+Authenticate viewers, hold the app token server-side, and forward allowed read requests to Streamology API v2. Apps never hold the app token.
 
 ## Base URL and routes
-The proxy serves these routes at its root and forwards to `{CONSOLE_BASE_URL}/api/v2` with the same path and query string.
+The proxy serves these routes at its root and forwards to `{STREAMOLOGY_API_BASE_URL}/api/v2` with the same path and query string.
 
 | Method | Path | Auth | Forwarded to |
 | --- | --- | --- | --- |
@@ -21,7 +21,7 @@ Shapes follow `contract/openapi.yaml`. Query parameters pass through unchanged (
 
 ## Allow-list and methods
 - Only the GET routes above are forwarded. Any other path: `404 not_found`. Any non-GET method on a forwarded path: `405 method_not_allowed` with an `Allow: GET` header. `POST /auth/login` is the only POST.
-- Path parameters must match `[A-Za-z0-9._-]+` (clip ids digits only); otherwise `404`. No path normalization tricks (`..`, encoded slashes) may reach Console.
+- Path parameters must match `[A-Za-z0-9._-]+` (clip ids digits only); otherwise `404`. No path normalization tricks (`..`, encoded slashes) may reach the Streamology API.
 - `include=media` may be forwarded; the proxy never caches it.
 
 ## Authentication
@@ -34,8 +34,8 @@ Shapes follow `contract/openapi.yaml`. Query parameters pass through unchanged (
 ## Configuration (names are the shared contract)
 | Name | Kind | Meaning |
 | --- | --- | --- |
-| `CONSOLE_BASE_URL` | var | Console origin, HTTPS |
-| `CONSOLE_APP_TOKEN` | secret | Read-only Console project token |
+| `STREAMOLOGY_API_BASE_URL` | var | Streamology origin, HTTPS |
+| `STREAMOLOGY_APP_TOKEN` | secret | Read-only project token |
 | `VIEWER_USERS` | secret | JSON list of `{username, password_hash}` |
 | `TOKEN_SIGNING_KEY` | secret | Key for signing viewer tokens |
 | `TOKEN_TTL_SECONDS` | var | Default 3600 |
@@ -52,5 +52,5 @@ All proxy-generated errors are RFC 9457 `application/problem+json` with the stab
 ## Security invariants
 - The app token never appears in any response, log line or error body.
 - Passwords exist only as hashes; never logged.
-- HTTPS only upstream; reject non-HTTPS `CONSOLE_BASE_URL`.
+- HTTPS only upstream; reject non-HTTPS `STREAMOLOGY_API_BASE_URL`.
 - Unauthenticated requests are rejected before any upstream call.

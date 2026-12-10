@@ -89,7 +89,7 @@ object BrandConfig {{
     const val VERSION = {kt(cfg["version"])}
     const val CONTRACT_VERSION = {kt(contract_version())}
 
-    /** Viewer-facing proxy (or Console API v2 root for development). Never an app token. */
+    /** Viewer-facing proxy (or Streamology API v2 root for development). Never an app token. */
     const val BASE_URL = {kt(cfg["proxy"]["baseUrl"])}
     const val TIMEOUT_SECONDS = {int(cfg["proxy"].get("timeoutSeconds", 15))}
 

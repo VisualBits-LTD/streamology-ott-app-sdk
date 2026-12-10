@@ -32,7 +32,7 @@ image:
 # local behaviour: healthz, unauthenticated rejection, login rejection.
 smoke: build
 	@set -e; \
-	export LISTEN_ADDR=$(SMOKE_ADDR) CONSOLE_BASE_URL=https://console.invalid CONSOLE_APP_TOKEN=smoke-placeholder \
+	export LISTEN_ADDR=$(SMOKE_ADDR) STREAMOLOGY_API_BASE_URL=https://api.invalid STREAMOLOGY_APP_TOKEN=smoke-placeholder \
 	  TOKEN_SIGNING_KEY=smoke-signing-key-smoke-signing-key; \
 	export VIEWER_USERS="[{\"username\":\"viewer\",\"password_hash\":\"$$(echo smoke-pass | $(BIN) hash-password 2>/dev/null)\"}]"; \
 	$(BIN) serve >/dev/null 2>&1 & pid=$$!; trap 'kill $$pid 2>/dev/null' EXIT; \

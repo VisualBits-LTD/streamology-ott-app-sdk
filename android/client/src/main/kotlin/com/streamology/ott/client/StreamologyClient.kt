@@ -25,13 +25,13 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/** Supplies the *viewer's* proxy credential (never the Console app token). Called per request. */
+/** Supplies the *viewer's* proxy credential (never the app token). Called per request. */
 fun interface TokenProvider {
     fun token(): String?
 }
 
 data class ClientConfig(
-    /** Proxy origin in production (Console `/api/v2` root for development only). */
+    /** Proxy origin in production (Streamology API `/api/v2` root for development only). */
     val baseUrl: String,
     val tokenProvider: TokenProvider = TokenProvider { null },
     val timeoutSeconds: Long = 15,
@@ -65,7 +65,7 @@ data class ClipQuery(
 /**
  * Thin hand-written layer over the generated client: base URL + token provider, timeouts, retry
  * for idempotent reads, the stable error model, and `POST /auth/login` (a proxy route that is not
- * part of the Console contract).
+ * part of the Streamology API contract).
  */
 class StreamologyClient(private val config: ClientConfig, httpClient: OkHttpClient? = null) {
     private val baseUrl = config.baseUrl.trimEnd('/')

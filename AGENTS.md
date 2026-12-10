@@ -6,7 +6,7 @@ Entry point for AI agents. Keep this file short; it holds invariants only.
 
 1. **API v2 only.** Never call or reference API v1 endpoints. No VOD.
 2. **Generated code is never hand-edited.** Change the contract or generator and regenerate.
-3. **No secrets** in chat, apps, config, fixtures or the repo. Never ask the user to paste the Console token into chat or embed it in any shipped artifact. Placeholders only.
+3. **No secrets** in chat, apps, config, fixtures or the repo. Never ask the user to paste the app token into chat or embed it in any shipped artifact. Placeholders only.
 4. **Native runtimes only.** No React Native, Flutter, KMP-UI or web-view shells.
 5. **Proxy parity.** `proxy/cloudflare-worker` and `proxy/selfhosted-go` must stay behaviorally identical per `proxy/CONTRACT.md` and pass `proxy/conformance/`.
 6. **Tests are integration-only** against the proxy/API contract and `fixtures/mock-proxy/`. No UI or emulator tests.
@@ -21,6 +21,6 @@ Entry point for AI agents. Keep this file short; it holds invariants only.
 
 ## Map
 
-- `docs/SPEC.md` approved specification; `contract/openapi.yaml` curated v2 subset (proposed for publication by Console).
+- `docs/SPEC.md` approved specification; `contract/openapi.yaml` curated v2 subset (proposed for publication by Streamology).
 - `fixtures/mock-proxy/` shared JSON responses; `proxy/CONTRACT.md` proxy contract.
 - `llms.txt` index of the above.

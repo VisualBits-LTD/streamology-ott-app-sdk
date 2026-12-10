@@ -14,7 +14,7 @@ class OttApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         session = SessionStore(this)
-        // The provider returns the viewer's proxy credential only; the Console app token never ships in the app.
+        // The provider returns the viewer's proxy credential only; the app token never ships in the app.
         client = StreamologyClient(
             baseUrl = BrandConfig.BASE_URL,
             tokenProvider = TokenProvider { session.token() },

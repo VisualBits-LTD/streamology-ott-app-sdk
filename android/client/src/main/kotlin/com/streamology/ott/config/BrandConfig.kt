@@ -7,7 +7,7 @@ object BrandConfig {
     const val VERSION = "0.1.0"
     const val CONTRACT_VERSION = "0.1.0-proposed"
 
-    /** Viewer-facing proxy (or Console API v2 root for development). Never an app token. */
+    /** Viewer-facing proxy (or Streamology API v2 root for development). Never an app token. */
     const val BASE_URL = "https://proxy.example.com"
     const val TIMEOUT_SECONDS = 15
 

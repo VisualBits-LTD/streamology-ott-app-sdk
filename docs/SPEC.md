@@ -7,7 +7,7 @@
 
 ## 1. Summary
 
-A monorepo of fully native, white-label OTT app templates. A Streamology customer clones a template, brands it and ships it to app stores. Each template browses and plays **live streams, clips and media files** through Console **API v2**, using a client generated from a curated OpenAPI contract.
+A monorepo of fully native, white-label OTT app templates. A Streamology customer clones a template, brands it and ships it to app stores. Each template browses and plays **live streams, clips and media files** through Streamology **API v2**, using a client generated from a curated OpenAPI contract.
 
 | Dir | Platform | Language / UI |
 | --- | --- | --- |
@@ -29,30 +29,30 @@ The SDK also ships the customer **proxy** (`proxy/`, §3) so a working authentic
 
 **Non-goals**
 - API v1 calls or fallbacks.
-- VOD (a legacy Console feature).
+- VOD (a legacy Streamology API feature).
 - Entitlements, DRM, EPG, and a full viewer-account system (built-in auth is a simple user list, §3). *Future:* an identity-provider integration may be specified separately.
 - Hosted builds, store-publishing automation, or Streamology-held store accounts.
-- Changes to Console, Console-UI or Docmost under this spec.
+- Changes to the Streamology API, the Streamology web app or Docmost under this spec.
 
 ## 3. Authentication and proxy architecture
 
-There is no public API access. Every call to API v2 is authenticated with a token created in Console.
+There is no public API access. Every call to API v2 is authenticated with a token created in Streamology.
 
-- **Token term:** Console and Console-UI call these **project tokens** (`TYPE_PROJECT`; permission-scoped, e.g. `stream_read`, `clip_read`; `user_*`/`role_*` never assignable). "App token" is not an existing Console term. The SDK uses "app token" for a project token created for an app, with read-only permissions. *Dependency:* confirm in Console that a read-only project token can serve this role, or add a dedicated app-token type.
+- **Token term:** The Streamology API and web app call these **project tokens** (`TYPE_PROJECT`; permission-scoped, e.g. `stream_read`, `clip_read`; `user_*`/`role_*` never assignable). "App token" is not an existing Streamology API term. The SDK uses "app token" for a project token created for an app, with read-only permissions. *Dependency:* confirm in Streamology that a read-only project token can serve this role, or add a dedicated app-token type.
 - **Never embed a long-lived app token in a distributed app binary or Roku package.** Anything shipped in an app is extractable. This is the reason for the proxy.
-- **SDK-provided proxy:** the SDK ships the proxy in `proxy/`; the customer deploys it. It authenticates viewers, holds the app token server-side (Worker secret / env var), and forwards allowed read requests to Console API v2. The apps never hold the app token.
+- **SDK-provided proxy:** the SDK ships the proxy in `proxy/`; the customer deploys it. It authenticates viewers, holds the app token server-side (Worker secret / env var), and forwards allowed read requests to Streamology API v2. The apps never hold the app token.
 - **Two implementations, one contract** (`proxy/CONTRACT.md`: forwarded routes, auth, headers, v2 path allow-list, GET-only/read-only by default):
   - `proxy/cloudflare-worker` (TypeScript, edge): **recommended, primary** deployment.
   - `proxy/selfhosted-go` (Go, container or binary): for self-hosting.
   - A shared conformance suite and fixtures (`proxy/conformance/`) must pass on both so they stay behaviorally identical.
 - **Out-of-the-box viewer auth:** built-in basic auth with configurable users (username plus hashed password) from env/secret config, so a deployed app is authenticated immediately. A pluggable auth interface/hook lets a customer later swap in their own identity provider (JWT/OIDC); only the hook is in scope, not an IdP design.
 - **Viewer credential:** the recommended path is `POST /auth/login` (username/password) returning a signed, short-lived token sent as `Authorization: Bearer` on later calls; HTTP basic auth on every request is the fallback. This is the simplest scheme that works on Roku, tvOS and Android, and keeps passwords off most requests.
-- **Client config:** each client takes a `baseUrl` (the proxy in production; Console directly only for development) and a `token` string or provider, mirroring `Console-UI/src/sdk`. A shipped app's provider returns the *viewer's proxy credential*, not the app token.
+- **Client config:** each client takes a `baseUrl` (the proxy in production; the Streamology API directly only for development) and a `token` string or provider, mirroring the Streamology web SDK. A shipped app's provider returns the *viewer's proxy credential*, not the app token.
 
 ```mermaid
 flowchart LR
   A[Native app<br/>roku / android / tv / ios] -->|baseUrl + viewer token| P[SDK proxy<br/>Cloudflare Worker or Go<br/>auth + allow-list, GET only]
-  P -->|app token secret, API v2| C[Streamology Console API v2]
+  P -->|app token secret, API v2| C[Streamology API v2]
   C --> P --> A
   A -->|HLS playback URLs| CDN[Media delivery]
 ```
@@ -61,7 +61,7 @@ flowchart LR
 sequenceDiagram
   participant V as Viewer app
   participant P as SDK proxy (Worker or Go)
-  participant C as Console API v2
+  participant C as Streamology API v2
   V->>P: POST /auth/login (username, password)
   P->>P: Verify hashed password, sign short-lived token
   P-->>V: 200 viewer token (or 401)
@@ -76,7 +76,7 @@ sequenceDiagram
 
 - Live streams: list, detail, live/offline status, HLS playback.
 - Clips: list, detail, playback. **Clips have tags; tags are the organizer** for browsing, search and structure (home rails, categories, search filters). Clip list filtering uses the v2 `tag` / `tags[]` / `tag_match` parameters.
-- Media files: list, detail, playback, through the v2 endpoints that expose them (field set confirmed against Console docs during contract curation).
+- Media files: list, detail, playback, through the v2 endpoints that expose them (field set confirmed against Streamology API docs during contract curation).
 - Native playback: Roku Video node, Media3/ExoPlayer (Android), AVPlayer (Apple).
 - **Roku:** plain SceneGraph with no dependency on SGDEX (Roku ends SGDEX support 2027-01-31). Roku's MIT-licensed `scenegraph-master-sample` is a structural reference only.
 - **Fire TV:** the Kotlin/Android template targets Android-based Fire OS devices only and does not cover Vega OS (React Native) devices. `androidtv-firetv/AGENTS.md` tells the agent to confirm the device generation first.
@@ -91,7 +91,7 @@ streamology-ott-app-sdk/
 ├── LICENSE  NOTICE  TRADEMARKS.md  CONTRIBUTING.md  SECURITY.md
 ├── api/
 │   ├── openapi.v2.yaml        # curated contract (vendored copy)
-│   ├── CONTRACT_VERSION       # Console version/hash of the copy
+│   ├── CONTRACT_VERSION       # Streamology API version/hash of the copy
 │   └── generator/             # generator config/templates
 ├── .github/copilot-instructions.md  .cursor/rules/   # shims (§6)
 ├── docs/
@@ -145,7 +145,7 @@ Agent success is the critical function: an agent must build, validate and deploy
 - `SETUP.md` has the checklist below and a copy-paste starter prompt.
 
 Checklist:
-1. Create a read-only Console app token (§3 dependency).
+1. Create a read-only app token (§3 dependency).
 2. Deploy the proxy: `wrangler deploy` (Worker) or `docker run` (Go), with the token as a secret.
 3. Set viewer credentials (users and hashed passwords) in the proxy secret/env config.
 4. Fill `app.config.json` (proxy `baseUrl`, branding) and run the generator.
@@ -153,7 +153,7 @@ Checklist:
 
 Starter prompt:
 
-> Read AGENTS.md and the selected platform and proxy guides. Run doctor; ask only for missing choices. Help me brand [app name] for [platform] using [Worker/Go]. Never request secrets in chat or embed the Console token in the app. Validate and build, request confirmation before deployment, then guide me through device playback. Report passed, failed and blocked checks.
+> Read AGENTS.md and the selected platform and proxy guides. Run doctor; ask only for missing choices. Help me brand [app name] for [platform] using [Worker/Go]. Never request secrets in chat or embed the app token in the app. Validate and build, request confirmation before deployment, then guide me through device playback. Report passed, failed and blocked checks.
 
 ## 7. Per-platform template contents
 
@@ -173,11 +173,11 @@ TV templates are fully focus/remote navigable; phones support rotation and PiP w
 
 ## 8. Codegen pipeline
 
-1. Console publishes a **curated, versioned OpenAPI v2 document** (v2 only, not Scribe output) covering the routes the apps use.
-2. The repo vendors it as `api/openapi.v2.yaml` with `CONTRACT_VERSION`; a scheduled job opens a PR when Console publishes a new version.
+1. The Streamology API publishes a **curated, versioned OpenAPI v2 document** (v2 only, not Scribe output) covering the routes the apps use.
+2. The repo vendors it as `api/openapi.v2.yaml` with `CONTRACT_VERSION`; a scheduled job opens a PR when Streamology publishes a new version.
 3. `scripts/codegen` generates Kotlin (OpenAPI Generator, kotlinx.serialization) and Swift clients. The BrightScript client is hand-written and validated against the contract by a fixture test (paths, params, response shape).
 4. Generated code is committed under `generated/` with a header; CI fails on regeneration drift.
-5. The wrapper layer follows `Console-UI/src/sdk` semantics (stable error codes, bearer token, base URL handling); contract tests keep codes identical across platforms.
+5. The wrapper layer follows the Streamology web SDK semantics (stable error codes, bearer token, base URL handling); contract tests keep codes identical across platforms.
 
 The config generator (`app.config.json` to native config, §6) is part of this pipeline. CI runs the same `make` targets as agents (§6), path-filtered per platform (Gradle on Ubuntu, `xcodebuild` on macOS, BrighterScript/Rooibos for Roku; see §8a), plus a drift check, secret scan and v2-only lint. Signing is never done in CI by default.
 
@@ -212,7 +212,7 @@ Each template ships a **small working sample integration test** so a customer's 
 
 1. Repo exists with the §5 layout, Apache-2.0 licence, README, SETUP, AGENTS, `llms.txt`, shims, `app.config.schema.json`, `setup.manifest.json`, `scripts/doctor`, `AGENTS.md` per platform and proxy, and human `CONCEPTS.md`/`ARCHITECTURE.md` with both diagrams and no code or commands.
 2. All five templates build in CI and pass their integration tests (§8a; Roku device run is manual, reported passed/failed/blocked). The Roku template also passes Roku's certification tests (https://developer.roku.com/dev/docs/cert-tests).
-3. Each template, pointed at a proxy or dev Console with a token provider, shows tag-based rails, lists live streams, clips and media files, opens detail and plays HLS.
+3. Each template, pointed at a proxy or dev Streamology API with a token provider, shows tag-based rails, lists live streams, clips and media files, opens detail and plays HLS.
 4. Tag filtering and search work in every template.
 5. Error mapping parity across platforms via contract tests.
 6. Codegen drift check passes; no v1 endpoints referenced.
@@ -233,8 +233,8 @@ Each template ships a **small working sample integration test** so a customer's 
 
 ## 12. Open questions
 
-1. Can a read-only project token serve as the app token, or does Console add an app-token type (§3)?
-2. Who publishes the curated OpenAPI, and where (Console release asset or URL)?
+1. Can a read-only project token serve as the app token, or does the Streamology API add an app-token type (§3)?
+2. Who publishes the curated OpenAPI, and where (a Streamology release asset or URL)?
 3. Minimum OS versions per platform, and Compose for TV vs Leanback.
 
 ## 13. Decision log
@@ -243,7 +243,7 @@ Each template ships a **small working sample integration test** so a customer's 
 | --- | --- |
 | Repo `VisualBits-LTD/streamology-ott-app-sdk`, Apache-2.0 | User |
 | Monorepo, one template per platform; all five platforms and both proxies built in one pass; fully native | User |
-| Clients generated from curated OpenAPI published by Console; v2 only; hand-written BrightScript client validated against the contract | User |
+| Clients generated from curated OpenAPI published by Streamology; v2 only; hand-written BrightScript client validated against the contract | User |
 | Generated code committed; repo-wide versioning | User |
 | Agent-first docs: README + SETUP + root and nested `AGENTS.md` (plural, no `AGENT.md`) + shims, `llms.txt`, config schema, setup manifest, doctor, make targets | User |
 | Docmost: new page after approval | User |

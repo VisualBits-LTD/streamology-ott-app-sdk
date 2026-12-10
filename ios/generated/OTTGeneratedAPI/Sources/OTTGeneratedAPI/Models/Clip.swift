@@ -33,7 +33,7 @@ public struct Clip: Sendable, Codable, JSONEncodable, Hashable {
     /** Tag ids. */
     public private(set) var tags: [Int]
     public private(set) var status: Status
-    /** Sanitized code */
+    /** Sanitized code, present on failed. */
     public private(set) var statusDetail: String?
     public private(set) var size: Int?
     public private(set) var createdBy: Int?

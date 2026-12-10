@@ -41,7 +41,6 @@ Edit **`ios/app.config.json`** (copy `examples/config/ios.app.config.json`; sche
 - The generated client (`generated/`) is wrapped by `OTTKit.OTTClient(baseURL:timeout:tokenProvider:session:)`. The token provider is read on every request. `login(username:password:)` calls proxy `POST /auth/login` (not in the curated contract).
 - Errors are `OTTError` with a stable `code` (`unauthenticated`, `not_found`, `rate_limited`, `service_unavailable`, ... from the Problem body, plus client-side `offline`, `timeout`, `invalid_response`). `unauthenticated` returns the user to login. GETs are retried on `offline|timeout|service_unavailable|server_error`.
 - Generated model `Stream` clashes with `Foundation.Stream`; use the `OTTStream`/`OTTClip` aliases.
-- The generator needs `--skip-validate-spec` because the contract's `Clip.status_detail` description contains an unquoted comma in a YAML flow map. Fix it in `contract/openapi.yaml` (outside `ios/`), then drop the flag.
 - The generated code only builds on Apple platforms as emitted (it references `MobileCoreServices`); do not build it on Linux.
 
 ## Product behavior and known gaps

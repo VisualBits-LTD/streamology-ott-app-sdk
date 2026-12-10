@@ -45,7 +45,7 @@ class ClipsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
     companion object {
         @JvmStatic
         val defaultBasePath: String by lazy {
-            System.getProperties().getProperty(ApiClient.baseUrlKey, "https://console.example.com/api/v2")
+            System.getProperties().getProperty(ApiClient.baseUrlKey, "https://api.example.com/api/v2")
         }
     }
 

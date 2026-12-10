@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 
 /**
  * The viewer's short-lived proxy token (from POST /auth/login). This is a viewer credential, never
- * the Console app token. It is kept in app-private storage and dropped on any 401.
+ * the app token. It is kept in app-private storage and dropped on any 401.
  */
 class SessionStore(context: Context) {
     private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)

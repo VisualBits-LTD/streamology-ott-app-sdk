@@ -19,11 +19,9 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 
 rm -rf "$OUT"
-# --skip-validate-spec: the generator's validator rejects a flow-mapping description in the
-# contract (Clip.status_detail); the contract is owned outside ios/. Remove once fixed upstream.
 docker run --rm -v "$ROOT:/w" -u "$(id -u):$(id -g)" "openapitools/openapi-generator-cli:v${GEN_VERSION}" \
   generate -g swift6 -i /w/contract/openapi.yaml -o /w/ios/generated/OTTGeneratedAPI \
-  --skip-validate-spec --additional-properties="$PROPS" --global-property="$GLOBAL" >/dev/null
+  --additional-properties="$PROPS" --global-property="$GLOBAL" >/dev/null
 
 # Drop packaging files this template does not use; keep sources and Package.swift.
 rm -rf "$OUT/OTTGeneratedAPI.podspec" "$OUT/Cartfile" "$OUT/git_push.sh" "$OUT/project.yml" \

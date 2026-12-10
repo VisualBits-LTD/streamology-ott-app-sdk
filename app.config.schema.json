@@ -21,7 +21,7 @@
       "properties": {
         "baseUrl": {
           "type": "string",
-          "description": "HTTPS URL of the SDK proxy (or Console API v2 root for development only).",
+          "description": "HTTPS URL of the SDK proxy (or Streamology API v2 root for development only).",
           "pattern": "^https://[^\\s/?#]+(/[^\\s?#]*)?$"
         },
         "timeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 120, "default": 15 }

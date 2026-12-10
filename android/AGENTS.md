@@ -36,7 +36,7 @@ A `blocked` JSON line means a prerequisite is missing (JDK or SDK); report it as
 
 ## Branding (config pipeline)
 
-1. Copy `examples/config/android.app.config.json` to the repo-root `app.config.json` (git-ignored) and edit: `appName`, `appId`, `version`, `proxy.baseUrl` (HTTPS proxy), colours, `features`, `support.url`. **No secrets**; the schema forbids them. Never put the Console app token in the app; the app holds only the viewer's proxy token obtained via `POST /auth/login`.
+1. Copy `examples/config/android.app.config.json` to the repo-root `app.config.json` (git-ignored) and edit: `appName`, `appId`, `version`, `proxy.baseUrl` (HTTPS proxy), colours, `features`, `support.url`. **No secrets**; the schema forbids them. Never put the app token in the app; the app holds only the viewer's proxy token obtained via `POST /auth/login`.
 2. `make -C android config`, then `make validate COMPONENT=android`.
 3. Optional logo/splash: put PNGs at the paths named in `branding.logo` / `branding.splash` (repo-relative); the generator copies them into `res/drawable-nodpi/`.
 4. Replace the placeholder launcher icon `app/src/main/res/drawable/ic_launcher.xml` before store submission. Signing is never done here or in CI.

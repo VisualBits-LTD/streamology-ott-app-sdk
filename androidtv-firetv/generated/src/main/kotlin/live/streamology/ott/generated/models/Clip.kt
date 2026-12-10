@@ -39,7 +39,7 @@ import kotlinx.serialization.Contextual
  * @param timelapse 
  * @param thumbnailTime 
  * @param thumbnailCustom 
- * @param statusDetail Sanitized code
+ * @param statusDetail Sanitized code, present on failed.
  * @param propertySize 
  * @param createdBy 
  * @param createdAt 
@@ -95,7 +95,7 @@ data class Clip (
     @SerialName(value = "thumbnail_custom")
     val thumbnailCustom: kotlin.Boolean? = null,
 
-    /* Sanitized code */
+    /* Sanitized code, present on failed. */
     @SerialName(value = "status_detail")
     val statusDetail: kotlin.String? = null,
 

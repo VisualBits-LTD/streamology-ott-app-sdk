@@ -1,7 +1,7 @@
 package live.streamology.ott.sdk
 
 /**
- * Stable error codes, mirroring Console-UI `src/sdk/errors.ts`. HTTP failures use the server's
+ * Stable error codes, mirroring the Streamology web SDK. HTTP failures use the server's
  * problem `code` when present, otherwise one derived from the status. Codes are plain strings so a
  * newer server code never breaks decoding; applications branch on [StreamologyError.code].
  */

@@ -1,18 +1,18 @@
 openapi: 3.0.3
 info:
-  title: Streamology Console API v2 (OTT app subset)
+  title: Streamology API v2 (OTT app subset)
   version: 0.1.0-proposed
   description: |
-    CURATED, read-only subset of the Streamology Console API v2 used by the OTT apps.
-    STATUS: proposed for publication by Console. It is derived by hand from the Console
-    docs (API_V2_STREAMS, API_V2_CLIPS, API_V2_CONVENTIONS) and the Console-UI SDK, and is
-    NOT yet the official Console-published contract. When Console publishes one, replace
+    CURATED, read-only subset of the Streamology API v2 used by the OTT apps.
+    STATUS: proposed for publication by Streamology. It is derived by hand from the Streamology
+    docs (API_V2_STREAMS, API_V2_CLIPS, API_V2_CONVENTIONS) and the Streamology web SDK, and is
+    NOT yet the official Streamology-published contract. When Streamology publishes one, replace
     this file and bump info.version.
     Scope: API v2 only. Reads only (GET). No v1 routes, no VOD.
-    The SDK proxy serves these same paths at its root and forwards them to Console `/api/v2`.
+    The SDK proxy serves these same paths at its root and forwards them to the Streamology API `/api/v2`.
 servers:
-  - url: https://console.example.com/api/v2
-    description: Console (development only). Apps use the proxy base URL instead.
+  - url: https://api.example.com/api/v2
+    description: Streamology API (development only). Apps use the proxy base URL instead.
 security:
   - bearerAuth: []
 tags:
@@ -138,7 +138,7 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      description: A Console project token against Console; a viewer token against the SDK proxy.
+      description: A project token against the Streamology API; a viewer token against the SDK proxy.
   parameters:
     Page:
       name: page
@@ -302,7 +302,7 @@ components:
           description: Tag ids.
           items: { type: integer }
         status: { type: string, enum: [draft, pending, processing, completed, failed] }
-        status_detail: { type: string, description: Sanitized code, present on failed. }
+        status_detail: { type: string, description: "Sanitized code, present on failed." }
         size: { type: integer, nullable: true }
         created_by: { type: integer, nullable: true }
         created_at: { type: string, format: date-time }

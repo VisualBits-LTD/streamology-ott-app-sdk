@@ -25,7 +25,7 @@ open class OTTGeneratedAPIAPIConfiguration: @unchecked Sendable {
     public var interceptor: OpenAPIInterceptor
 
     public init(
-        basePath: String = "https://console.example.com/api/v2",
+        basePath: String = "https://api.example.com/api/v2",
         customHeaders: [String: String] = [:],
         credential: URLCredential? = nil,
         requestBuilderFactory: RequestBuilderFactory = URLSessionRequestBuilderFactory(),

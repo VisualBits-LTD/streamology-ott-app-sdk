@@ -6,7 +6,7 @@ struct HomeContent {
     let clips: [Clip]
 
     /// Tag rails: the API exposes tag ids only (no tag-name endpoint), so rails are grouped from
-    /// clip tags and titled by id. Replace titles when Console publishes a tags endpoint.
+    /// clip tags and titled by id. Replace titles when Streamology publishes a tags endpoint.
     var tagRails: [(tag: Int, clips: [Clip])] {
         Dictionary(grouping: clips.flatMap { clip in clip.tags.map { ($0, clip) } }, by: \.0)
             .map { (tag: $0.key, clips: $0.value.map(\.1)) }

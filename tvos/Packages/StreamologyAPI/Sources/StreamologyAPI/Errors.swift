@@ -1,6 +1,6 @@
 import Foundation
 
-/// Stable problem codes from contract/openapi.yaml (Problem.code); mirrors the Console-UI SDK.
+/// Stable problem codes from contract/openapi.yaml (Problem.code); mirrors the Streamology web SDK.
 public enum ApiErrorCode: String, Sendable {
     case badRequest = "bad_request"
     case unauthenticated
@@ -82,7 +82,7 @@ public struct ResponseValidationError: Error, Sendable {
     public init(underlying: String) { self.underlying = underlying }
 }
 
-/// The three failure classes the app maps to user states, as in Console-UI/src/sdk.
+/// The three failure classes the app maps to user states, as in the Streamology web SDK.
 public enum StreamologyError: Error, Sendable {
     case api(ApiError)
     case network(NetworkError)

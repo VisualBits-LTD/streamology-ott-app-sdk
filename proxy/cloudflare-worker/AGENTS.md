@@ -4,7 +4,7 @@ Status: **implemented**. Recommended, primary proxy. Read the root `AGENTS.md` a
 
 ## Layout
 - `src/index.ts` routing, allow-list, auth, forwarding, CORS, errors. `src/crypto.ts` PBKDF2 hashes and HMAC tokens (Web Crypto).
-- `test/conformance.test.ts` runs `proxy/conformance/cases.json` against the Worker with a stub Console serving `fixtures/mock-proxy/`, plus extra contract checks. Integration only.
+- `test/conformance.test.ts` runs `proxy/conformance/cases.json` against the Worker with a stub Streamology API serving `fixtures/mock-proxy/`, plus extra contract checks. Integration only.
 - `scripts/hash-password.mjs` generates password hashes. `wrangler.toml` holds non-secret vars only.
 
 ## Prerequisites
@@ -19,9 +19,9 @@ Run from the repo root with `COMPONENT=proxy/cloudflare-worker`, or from this di
 - `make smoke` boots `wrangler dev` with placeholder values and expects unauthenticated GET and POST to return 401. Expected JSON: `{"component":"proxy/cloudflare-worker","target":"smoke","unauthenticated_get":401,"unauthenticated_post":401}`.
 
 ## Configuration
-Names follow `proxy/CONTRACT.md`. Set `CONSOLE_BASE_URL` (HTTPS), `TOKEN_TTL_SECONDS`, `ALLOWED_ORIGINS` in `wrangler.toml` `[vars]`. Secrets are never in the repo or chat; the user enters them at the prompt:
+Names follow `proxy/CONTRACT.md`. Set `STREAMOLOGY_API_BASE_URL` (HTTPS), `TOKEN_TTL_SECONDS`, `ALLOWED_ORIGINS` in `wrangler.toml` `[vars]`. Secrets are never in the repo or chat; the user enters them at the prompt:
 ```
-npx wrangler secret put CONSOLE_APP_TOKEN   # read-only Console project token
+npx wrangler secret put STREAMOLOGY_APP_TOKEN   # read-only project token
 npx wrangler secret put TOKEN_SIGNING_KEY   # long random string
 npx wrangler secret put VIEWER_USERS        # JSON: [{"username":"...","password_hash":"..."}]
 ```
@@ -34,15 +34,15 @@ Local dev uses an untracked `.dev.vars` (gitignored). Never commit it.
 **Ask for explicit user confirmation first.** Then: set the vars and secrets above, run `make test build`, `npx wrangler deploy`, and verify `curl -i https://<worker>/streams` returns `401` with `WWW-Authenticate: Bearer`. Rollback: `npx wrangler rollback`.
 
 ## Behavior notes
-- Authentication happens before routing, so unauthenticated requests (any method/path except `POST /auth/login`) get 401 and never reach Console.
+- Authentication happens before routing, so unauthenticated requests (any method/path except `POST /auth/login`) get 401 and never reach the Streamology API.
 - Pluggable auth: `createHandler(authHook)` in `src/index.ts` replaces the verifier (`(request, env) => subject | null`); the default accepts Bearer tokens then Basic.
 - Login rate limiting is per client IP and per isolate (5 failures/60 s, then 429); add a Cloudflare rate-limiting rule on `/auth/login` for a global limit.
 - Logs contain only method, path and status.
-- Contract readings: `GET /auth/login` returns 405 with `Allow: POST`; `OPTIONS` is answered (204) only for origins in `ALLOWED_ORIGINS`; `Cache-Control` from Console is passed through with `private` enforced (`no-store` for `include=media`).
+- Contract readings: `GET /auth/login` returns 405 with `Allow: POST`; `OPTIONS` is answered (204) only for origins in `ALLOWED_ORIGINS`; `Cache-Control` from the Streamology API is passed through with `private` enforced (`no-store` for `include=media`).
 
 ## Recovery
 - Conformance failure: fix the Worker to match `proxy/CONTRACT.md`, never the suite, unless the contract changes for both proxies.
-- All requests 503: check `CONSOLE_BASE_URL` is HTTPS and `CONSOLE_APP_TOKEN` is set (`npx wrangler secret list`).
+- All requests 503: check `STREAMOLOGY_API_BASE_URL` is HTTPS and `STREAMOLOGY_APP_TOKEN` is set (`npx wrangler secret list`).
 - All logins 401: confirm `VIEWER_USERS` is valid JSON with hashes from the script, and `TOKEN_SIGNING_KEY` is set.
 - Bad deploy: `npx wrangler rollback`.
 

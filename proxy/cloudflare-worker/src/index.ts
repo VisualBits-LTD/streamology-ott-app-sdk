@@ -1,8 +1,8 @@
 import { hashPassword, signToken, verifyPassword, verifyToken } from "./crypto";
 
 export interface Env {
-  CONSOLE_BASE_URL: string;
-  CONSOLE_APP_TOKEN: string;
+  STREAMOLOGY_API_BASE_URL: string;
+  STREAMOLOGY_APP_TOKEN: string;
   VIEWER_USERS: string;
   TOKEN_SIGNING_KEY: string;
   TOKEN_TTL_SECONDS?: string;
@@ -142,13 +142,13 @@ async function login(request: Request, env: Env): Promise<Response> {
 async function forward(request: Request, env: Env, upstreamPath: string, search: string): Promise<Response> {
   let base: URL;
   try {
-    base = new URL(env.CONSOLE_BASE_URL);
+    base = new URL(env.STREAMOLOGY_API_BASE_URL);
   } catch {
     return problem("service_unavailable");
   }
-  if (base.protocol !== "https:" || !env.CONSOLE_APP_TOKEN) return problem("service_unavailable");
+  if (base.protocol !== "https:" || !env.STREAMOLOGY_APP_TOKEN) return problem("service_unavailable");
 
-  const headers = new Headers({ Accept: "application/json", Authorization: `Bearer ${env.CONSOLE_APP_TOKEN}` });
+  const headers = new Headers({ Accept: "application/json", Authorization: `Bearer ${env.STREAMOLOGY_APP_TOKEN}` });
   const inm = request.headers.get("If-None-Match");
   if (inm) headers.set("If-None-Match", inm);
 

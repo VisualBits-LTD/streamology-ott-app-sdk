@@ -1,5 +1,5 @@
 // Package proxy implements proxy/CONTRACT.md: an authenticating, GET-only,
-// allow-listed forwarder to Console API v2 that holds the app token.
+// allow-listed forwarder to Streamology API v2 that holds the app token.
 package proxy
 
 import (
@@ -150,7 +150,7 @@ func allowed(path string) (bool, string) {
 }
 
 func (s *Server) forward(w http.ResponseWriter, r *http.Request, path string) {
-	target := s.cfg.ConsoleBaseURL + "/api/v2" + path
+	target := s.cfg.APIBaseURL + "/api/v2" + path
 	if r.URL.RawQuery != "" {
 		target += "?" + r.URL.RawQuery
 	}

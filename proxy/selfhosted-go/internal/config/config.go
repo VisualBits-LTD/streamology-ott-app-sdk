@@ -15,7 +15,7 @@ import (
 )
 
 type Config struct {
-	ConsoleBaseURL string // no trailing slash, HTTPS
+	APIBaseURL string // no trailing slash, HTTPS
 	AppToken       string
 	Users          []auth.User
 	SigningKey     []byte
@@ -32,14 +32,14 @@ func Load(getenv func(string) string) (*Config, error) {
 	}
 	var errs []error
 
-	base := strings.TrimRight(getenv("CONSOLE_BASE_URL"), "/")
+	base := strings.TrimRight(getenv("STREAMOLOGY_API_BASE_URL"), "/")
 	if u, err := url.Parse(base); err != nil || u.Scheme != "https" || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
-		errs = append(errs, errors.New("CONSOLE_BASE_URL must be an https URL origin"))
+		errs = append(errs, errors.New("STREAMOLOGY_API_BASE_URL must be an https URL origin"))
 	}
-	c.ConsoleBaseURL = base
+	c.APIBaseURL = base
 
-	if c.AppToken = getenv("CONSOLE_APP_TOKEN"); c.AppToken == "" {
-		errs = append(errs, errors.New("CONSOLE_APP_TOKEN is required"))
+	if c.AppToken = getenv("STREAMOLOGY_APP_TOKEN"); c.AppToken == "" {
+		errs = append(errs, errors.New("STREAMOLOGY_APP_TOKEN is required"))
 	}
 	if key := getenv("TOKEN_SIGNING_KEY"); len(key) < 32 {
 		errs = append(errs, errors.New("TOKEN_SIGNING_KEY is required (min 32 characters)"))

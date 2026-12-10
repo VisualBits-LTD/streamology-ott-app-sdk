@@ -15,7 +15,7 @@ Ask the user which Fire TV / Android TV device they target **before doing anythi
 | Path | What | Hand-edit? |
 | --- | --- | --- |
 | `generated/` | OpenAPI Generator Kotlin client from `../contract/openapi.yaml` | **Never.** Run `make codegen` |
-| `sdk/` | Thin wrapper: `StreamologyClient` (baseUrl + `TokenProvider`, timeouts, GET retry, `login`), stable errors (`ApiError`, `NetworkError`, `ResponseValidationError`, codes as in Console-UI SDK), playback helpers; holds the integration tests | Yes |
+| `sdk/` | Thin wrapper: `StreamologyClient` (baseUrl + `TokenProvider`, timeouts, GET retry, `login`), stable errors (`ApiError`, `NetworkError`, `ResponseValidationError`, codes as in Streamology web SDK), playback helpers; holds the integration tests | Yes |
 | `app/` | Compose for TV app: login, home rails, search, stream/clip detail, player, error/offline states, settings | Yes, except the generated files below |
 | `app/.../BrandConfig.kt`, `app/brand.properties`, `app/src/main/res/values/brand.xml`, `brand_logo.*` | Branding mapped from `app.config.json` | **Never.** Run `make config` |
 | `tools/` | `codegen.sh`, `gen-config.py`, `java-check.sh`, `openapi-generator.json` | Yes |
@@ -50,13 +50,12 @@ Heavy builds: the Makefile already runs Gradle under `nice -n 19`.
 - **`JDK ... unsupported`:** export `JAVA_HOME` to a JDK 17 and retry.
 - **`:app` not found / `build` is `blocked`:** install the Android SDK and set `ANDROID_HOME`, or add `sdk.dir` to `local.properties` (git-ignored). Use `-PskipApp=true` to exclude `:app` on purpose.
 - **Stale Gradle state:** `./gradlew --stop` then `rm -rf .gradle build */build` and rerun.
-- The curated contract has a YAML flow-mapping typo in `Clip.status_detail`; `codegen.sh` passes `--skip-validate-spec` for that reason. Fix it in the contract owner's file, not in `generated/`.
 
 ## Architecture notes
 
-- `baseUrl` is the proxy (HTTPS only; `allowInsecureHttp` exists for tests only). The app never holds the Console app token: `OttApplication` supplies the **viewer** token from `SessionStore` (Keystore-backed `EncryptedSharedPreferences`), obtained through proxy `POST /auth/login`.
+- `baseUrl` is the proxy (HTTPS only; `allowInsecureHttp` exists for tests only). The app never holds the app token: `OttApplication` supplies the **viewer** token from `SessionStore` (Keystore-backed `EncryptedSharedPreferences`), obtained through proxy `POST /auth/login`.
 - API v2 has no live-status field. A stream is playable when `enabled` and an HLS URL exists; a playable live manifest that fails with an HTTP error is shown as "stream offline", distinct from the network-offline state.
-- Contract limits worth knowing: there is no tags endpoint, so tag rails are titled by tag id (rails group the first 100 clips; opening a tag filters with `tag=<id>`). There is no separate media-files endpoint, so imported clips (no source stream) form the "Media files" rail. Replace these once Console publishes richer routes.
+- Contract limits worth knowing: there is no tags endpoint, so tag rails are titled by tag id (rails group the first 100 clips; opening a tag filters with `tag=<id>`). There is no separate media-files endpoint, so imported clips (no source stream) form the "Media files" rail. Replace these once Streamology publishes richer routes.
 - Clip rails use `include=media` for thumbnails; signed URLs expire, so playback fetches `/clips/{id}/media` at play time.
 
 ## Testing

@@ -29,7 +29,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
-/** Supplies the viewer's proxy credential (never the Console app token). Return null when signed out. */
+/** Supplies the viewer's proxy credential (never the app token). Return null when signed out. */
 fun interface TokenProvider {
     fun token(): String?
 }

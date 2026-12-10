@@ -126,7 +126,7 @@ func newHarness(t *testing.T, stub *stubSpec) *harness {
 		h.reqs = append(h.reqs, recorded{r.URL.Path, r.URL.RawQuery, r.Header.Clone()})
 		h.mu.Unlock()
 		w.Header().Set("Set-Cookie", "upstream=1")
-		w.Header().Set("Server", "console-internal")
+		w.Header().Set("Server", "api-internal")
 		if h.etag != "" {
 			w.Header().Set("ETag", h.etag)
 			if r.Header.Get("If-None-Match") == h.etag {
@@ -154,7 +154,7 @@ func newHarness(t *testing.T, stub *stubSpec) *harness {
 		t.Fatal(err)
 	}
 	cfg := &config.Config{
-		ConsoleBaseURL: up.URL, AppToken: appToken,
+		APIBaseURL: up.URL, AppToken: appToken,
 		Users:      []auth.User{{Username: "viewer", PasswordHash: hash}},
 		SigningKey: []byte(signKey), TokenTTL: time.Hour,
 	}
@@ -414,7 +414,7 @@ func TestUpstreamUnreachable(t *testing.T) {
 	h := newHarness(t, nil)
 	tok, _ := h.signer.Issue("viewer")
 	hash, _ := auth.HashPassword(password)
-	cfg := &config.Config{ConsoleBaseURL: "https://127.0.0.1:1", AppToken: appToken, Users: []auth.User{{Username: "viewer", PasswordHash: hash}}, SigningKey: []byte(signKey), TokenTTL: time.Hour}
+	cfg := &config.Config{APIBaseURL: "https://127.0.0.1:1", AppToken: appToken, Users: []auth.User{{Username: "viewer", PasswordHash: hash}}, SigningKey: []byte(signKey), TokenTTL: time.Hour}
 	front := httptest.NewServer(proxy.New(cfg, nil, nil, nil))
 	defer front.Close()
 	req, _ := http.NewRequest("GET", front.URL+"/streams", nil)
@@ -442,7 +442,7 @@ func (customAuth) Authenticate(r *http.Request) (bool, bool) {
 func TestPluggableAuth(t *testing.T) {
 	up := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("{}")) }))
 	defer up.Close()
-	cfg := &config.Config{ConsoleBaseURL: up.URL, AppToken: appToken}
+	cfg := &config.Config{APIBaseURL: up.URL, AppToken: appToken}
 	front := httptest.NewServer(proxy.New(cfg, customAuth{}, up.Client(), nil))
 	defer front.Close()
 	for key, want := range map[string]int{"k1": 200, "bad": 401, "": 401} {

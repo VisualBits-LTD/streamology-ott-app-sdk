@@ -4,7 +4,7 @@ Apple TV template (Swift, SwiftUI, AVKit). Read the root `AGENTS.md` first. Stat
 
 ## Layout
 - `project.yml` XcodeGen spec. The `.xcodeproj` is generated, git-ignored, never hand-edited.
-- `Packages/StreamologyAPI/` local SwiftPM package. `openapi.yaml` is a synced copy of `../contract/openapi.yaml`; Apple's swift-openapi-generator plugin generates the client from it at build time (nothing generated is hand-written or edited). Hand-written wrapper: `StreamologyClient` (baseUrl + token provider, login via proxy `POST /auth/login`, one retry for transient failures), `Errors.swift` (`ApiError` with stable codes, `NetworkError`, `ResponseValidationError`, as in Console-UI SDK), `Models.swift`.
+- `Packages/StreamologyAPI/` local SwiftPM package. `openapi.yaml` is a synced copy of `../contract/openapi.yaml`; Apple's swift-openapi-generator plugin generates the client from it at build time (nothing generated is hand-written or edited). Hand-written wrapper: `StreamologyClient` (baseUrl + token provider, login via proxy `POST /auth/login`, one retry for transient failures), `Errors.swift` (`ApiError` with stable codes, `NetworkError`, `ResponseValidationError`, as in Streamology web SDK), `Models.swift`.
 - `scripts/generate-config` template pipeline step: `app.config.json` -> `App/Generated/BrandConfig.swift` + `Config/Brand.xcconfig` (committed, header-marked, drift-checked). Source: `$APP_CONFIG`, else repo-root `app.config.json`, else `examples/config/tvos.app.config.json`.
 - `App/` SwiftUI app: login, home rails (Live, Latest clips, Media files, one rail per clip tag), search, stream/clip detail, AVKit player, error/offline states, settings. Rails use `focusSection()` and `.buttonStyle(.card)` for Siri Remote focus.
 - `Tests/` integration tests only (`MockProxy` URLProtocol serving `../fixtures/mock-proxy/`, the sample pattern to extend).
@@ -33,7 +33,7 @@ Branding: edit `app.config.json`, then `make config -C tvos` and commit the rege
 ## Notes
 - Tag rails are titled "Tag <id>": the API v2 subset exposes tag ids only and no tag-name endpoint.
 - `logo`/`splash` config paths are emitted into `BrandConfig` but not turned into tvOS layered icon assets; supply the App Icon & Top Shelf set in an asset catalog yourself.
-- Viewer token lives in Keychain; HTTPS only; the Console app token never enters the app.
+- Viewer token lives in Keychain; HTTPS only; the app token never enters the app.
 
 ## Testing
 XCTest with `URLProtocol` stubbing (`Tests/MockProxy.swift`) over `fixtures/mock-proxy/`; sample in `Tests/ProxyIntegrationTests.swift` (config load, login/token flow, tag-filtered clips, stream playback URL parse, non-2xx and network failures). No UI tests. `make test COMPONENT=tvos`.

@@ -39,7 +39,7 @@ sealed interface Rail {
 
 /**
  * Builds the home screen. The v2 contract exposes tag ids on clips but no tag lookup, so rails are
- * grouped client-side from one page of recent clips; titles are the tag id until Console publishes
+ * grouped client-side from one page of recent clips; titles are the tag id until Streamology publishes
  * tag names.
  */
 class HomeRepository(private val client: StreamologyClient, private val features: Features = Features()) {

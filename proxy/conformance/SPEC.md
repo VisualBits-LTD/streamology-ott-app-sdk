@@ -1,9 +1,9 @@
 # Proxy conformance suite (spec)
 
-One suite, both proxies. `cases.json` is the machine-readable case list; each proxy's test runner (Vitest for the Worker, `go test` for Go) loads it, starts the proxy against a stub Console that serves `fixtures/mock-proxy/`, and executes every case. A proxy is conformant only when every case passes.
+One suite, both proxies. `cases.json` is the machine-readable case list; each proxy's test runner (Vitest for the Worker, `go test` for Go) loads it, starts the proxy against a stub Streamology API that serves `fixtures/mock-proxy/`, and executes every case. A proxy is conformant only when every case passes.
 
 ## Harness requirements
-- Stub Console serves the fixtures at `/api/v2/...` and records requests (to assert the app token is attached and viewer credentials are not forwarded).
+- Stub Streamology API serves the fixtures at `/api/v2/...` and records requests (to assert the app token is attached and viewer credentials are not forwarded).
 - Test config uses placeholder values only: app token `TEST-APP-TOKEN`, user `viewer` with a hash of a throwaway password.
 - Runners must also grep proxy responses and captured logs for `TEST-APP-TOKEN` (must never appear).
 

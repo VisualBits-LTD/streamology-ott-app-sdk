@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Stable error codes shared with the proxy contract and the Console-UI SDK semantics
+/// Stable error codes shared with the proxy contract and the Streamology web SDK semantics
 /// (`proxy/CONTRACT.md`, `contract/openapi.yaml` Problem.code). The last three are client-side.
 public enum OTTErrorCode: String, Sendable, Equatable {
     case badRequest = "bad_request"

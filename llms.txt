@@ -1,6 +1,6 @@
 # Streamology OTT App SDK
 
-> Apache-2.0 native OTT app templates (Roku, Apple TV, iOS, Android, Fire TV) and proxies for the Streamology Console API v2.
+> Apache-2.0 native OTT app templates (Roku, Apple TV, iOS, Android, Fire TV) and proxies for the Streamology API v2.
 
 ## Start here
 - [AGENTS.md](AGENTS.md): invariants and workflow
@@ -8,7 +8,7 @@
 - [setup.manifest.json](setup.manifest.json): pinned tools per platform
 
 ## Contract and data
-- [contract/openapi.yaml](contract/openapi.yaml): curated v2 subset (proposed for publication by Console)
+- [contract/openapi.yaml](contract/openapi.yaml): curated v2 subset (proposed for publication by Streamology)
 - [fixtures/mock-proxy/](fixtures/mock-proxy/): shared JSON responses
 - [app.config.schema.json](app.config.schema.json) and [examples/config/](examples/config/)
 
@@ -24,7 +24,7 @@
 - [docs/SPEC.md](docs/SPEC.md), [docs/CONCEPTS.md](docs/CONCEPTS.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ## Known mistakes
-- Embedding the Console token in an app or config.
+- Embedding the app token in an app or config.
 - Calling API v1 routes or non-GET methods.
 - Editing `generated/` by hand.
 - Claiming a Roku or device test passed without running it.

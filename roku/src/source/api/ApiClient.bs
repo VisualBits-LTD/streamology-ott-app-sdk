@@ -3,7 +3,7 @@ import "pkg:/source/Utils.bs"
 
 ' Hand-written client for the Streamology SDK proxy (contract/openapi.yaml, API v2 only).
 '
-' Semantics follow Console-UI/src/sdk:
+' Semantics follow the Streamology web SDK:
 '   - baseUrl + bearer token provider (a function returning the viewer token, or "")
 '   - every call returns { ok: true, data, status } or { ok: false, error }
 '   - error.kind is one of:
@@ -281,7 +281,7 @@ function Api_missingKeys(obj as dynamic, schemaName as string) as string
     return ""
 end function
 
-' Mirrors the proxy path-parameter rule: [A-Za-z0-9._-]+ only, so nothing odd reaches Console.
+' Mirrors the proxy path-parameter rule: [A-Za-z0-9._-]+ only, so nothing odd reaches the Streamology API.
 function Api_pathParam(value as dynamic, label as string) as object
     s = ""
     if OttIsString(value) then

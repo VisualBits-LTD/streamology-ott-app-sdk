@@ -12,7 +12,7 @@ final class TokenBox: @unchecked Sendable {
     }
 }
 
-/// Viewer token persistence. The token is a short-lived proxy credential, never the Console app token.
+/// Viewer token persistence. The token is a short-lived proxy credential, never the app token.
 enum TokenStore {
     private static let service = "ott.viewer-token"
 

@@ -4,7 +4,7 @@ import OpenAPIURLSession
 
 /// Thin wrapper over the generated client: baseUrl + token provider, stable error model,
 /// one retry for transient failures, and login via the proxy's POST /auth/login.
-/// Mirrors Console-UI/src/sdk semantics (bearer token, ApiError / NetworkError / ResponseValidationError).
+/// Mirrors the Streamology web SDK semantics (bearer token, ApiError / NetworkError / ResponseValidationError).
 public final class StreamologyClient: Sendable {
     private let baseURL: URL
     private let session: URLSession
@@ -34,7 +34,7 @@ public final class StreamologyClient: Sendable {
 
     // MARK: Auth
 
-    /// POST {baseUrl}/auth/login; returns the short-lived viewer token (never the Console app token).
+    /// POST {baseUrl}/auth/login; returns the short-lived viewer token (never the app token).
     public func login(username: String, password: String) async throws -> LoginResult {
         struct Body: Encodable { let username: String; let password: String }
         struct Response: Decodable { let token: String; let expiresIn: Int }

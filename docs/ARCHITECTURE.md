@@ -7,7 +7,7 @@ Diagrams only. For the technical specification see [SPEC.md](SPEC.md).
 ```mermaid
 flowchart LR
   A[Native app<br/>Roku / Android / TV / iOS] -->|proxy address + viewer pass| P[SDK proxy<br/>Cloudflare Worker or Go<br/>sign-in, read-only, allow-list]
-  P -->|access key held by proxy| C[Streamology Console API v2]
+  P -->|access key held by proxy| C[Streamology API v2]
   C --> P --> A
   A -->|video playback| CDN[Media delivery]
 ```
@@ -33,7 +33,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-  K[Console API v2<br/>curated contract] --> G[Generated clients<br/>Kotlin, Swift]
+  K[Streamology API v2<br/>curated contract] --> G[Generated clients<br/>Kotlin, Swift]
   K --> R[Hand-written Roku client<br/>checked against the contract]
   K --> W[Worker proxy]
   K --> O[Go proxy]

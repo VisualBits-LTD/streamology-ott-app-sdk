@@ -2,7 +2,7 @@ import Foundation
 import Security
 import StreamologyAPI
 
-/// Viewer credential storage. The viewer token is the proxy's short-lived token, never the Console app token.
+/// Viewer credential storage. The viewer token is the proxy's short-lived token, never the app token.
 struct KeychainTokenStore: Sendable {
     private let service = BrandConfig.appId + ".viewer-token"
 

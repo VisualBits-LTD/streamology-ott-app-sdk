@@ -46,7 +46,7 @@ fun clipCard(clip: Clip) = Tile.ClipCard(clip, clipSubtitle(clip), clip.media?.t
 /**
  * Builds the home rails: live streams, latest clips, imported media files, then one rail per clip tag.
  * The v2 contract exposes tag ids but no tag-name endpoint, so tag rails are titled by id until
- * Console publishes one; rails filter server-side via `tag=<id>` when opened.
+ * Streamology publishes one; rails filter server-side via `tag=<id>` when opened.
  */
 fun StreamologyClient.homeRails(): List<Rail> {
     val rails = mutableListOf<Rail>()

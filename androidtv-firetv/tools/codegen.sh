@@ -19,10 +19,8 @@ if [ ! -f "$JAR" ]; then
 fi
 
 rm -rf "$OUT"
-# --skip-validate-spec: the curated contract has a flow-mapping typo (Clip.status_detail description)
-# that the strict validator rejects; the model is still generated correctly.
 "${JAVA:-${JAVA_HOME:+$JAVA_HOME/bin/}java}" -jar "$JAR" generate -g kotlin -i "$CONTRACT" -c "$HERE/tools/openapi-generator.json" \
-  -o "$OUT" --skip-validate-spec \
+  -o "$OUT" \
   --global-property apiTests=false,modelTests=false,apiDocs=false,modelDocs=false >/dev/null
 
 TARGET="$HERE/generated/src/main/kotlin"

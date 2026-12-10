@@ -1,7 +1,7 @@
 package com.streamology.ott.client
 
 /**
- * Stable error model, mirroring the Console-UI SDK semantics: every failure a caller sees is one of
+ * Stable error model, mirroring the Streamology web SDK semantics: every failure a caller sees is one of
  * three types, so UI code maps them to states without inspecting transport details.
  *  - [ApiError]: the server answered non-2xx (RFC 9457 problem document with a stable `code`).
  *  - [NetworkError]: no usable response (offline, DNS, TLS, timeout).
