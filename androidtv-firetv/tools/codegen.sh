@@ -7,16 +7,8 @@ set -euo pipefail
 OAG_VERSION="7.10.0"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 CONTRACT="$HERE/../contract/openapi.yaml"
-JAR="${OAG_JAR:-$HERE/.tools/openapi-generator-cli-$OAG_VERSION.jar}"
+JAR="$("$HERE/../scripts/oag-jar")"
 OUT="$HERE/build/codegen"
-MAVEN="https://repo1.maven.org/maven2/org/openapitools/openapi-generator-cli/$OAG_VERSION/openapi-generator-cli-$OAG_VERSION.jar"
-
-if [ ! -f "$JAR" ]; then
-  mkdir -p "$(dirname "$JAR")"
-  curl -fsSL -o "$JAR" "$MAVEN"
-  expected="$(curl -fsSL "$MAVEN.sha1")"
-  echo "$expected  $JAR" | sha1sum -c - >/dev/null || { rm -f "$JAR"; echo "generator checksum mismatch" >&2; exit 1; }
-fi
 
 rm -rf "$OUT"
 "${JAVA:-${JAVA_HOME:+$JAVA_HOME/bin/}java}" -jar "$JAR" generate -g kotlin -i "$CONTRACT" -c "$HERE/tools/openapi-generator.json" \

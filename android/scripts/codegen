@@ -3,21 +3,14 @@
 # jvm-okhttp4 + kotlinx.serialization). Generated code is committed and never hand-edited.
 # Usage: scripts/codegen            regenerate
 #        scripts/codegen --check    regenerate and fail if the committed code drifts
-# The generator jar is pinned and cached under android/.tools (git-ignored).
+# The generator jar is pinned, checksummed and cached once for all components (see scripts/oag-jar).
 set -euo pipefail
 
-GEN_VERSION="7.10.0"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 SPEC="$HERE/../contract/openapi.yaml"
 OUT="$HERE/generated"
 WORK="$HERE/build/codegen"
-JAR="${OPENAPI_GENERATOR_JAR:-$HERE/.tools/openapi-generator-cli-$GEN_VERSION.jar}"
-
-if [ ! -f "$JAR" ]; then
-  mkdir -p "$(dirname "$JAR")"
-  curl -fsSL -o "$JAR" \
-    "https://repo1.maven.org/maven2/org/openapitools/openapi-generator-cli/$GEN_VERSION/openapi-generator-cli-$GEN_VERSION.jar"
-fi
+JAR="$("$HERE/../scripts/oag-jar")"
 
 rm -rf "$WORK"
 mkdir -p "$WORK"

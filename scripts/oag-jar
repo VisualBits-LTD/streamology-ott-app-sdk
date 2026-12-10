@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Prints the path of the pinned OpenAPI Generator jar, downloading it once into a cache shared by every
+# component (android, androidtv-firetv, ios). Override the location with OAG_CACHE_DIR or OPENAPI_GENERATOR_JAR.
+# The download retries transient failures (including HTTP 429) and is verified against the Maven Central SHA-1.
+set -euo pipefail
+
+OAG_VERSION="7.10.0"
+if [ -n "${OPENAPI_GENERATOR_JAR:-}" ]; then echo "$OPENAPI_GENERATOR_JAR"; exit 0; fi
+
+DIR="${OAG_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/streamology-ott-app-sdk/openapi-generator}"
+JAR="$DIR/openapi-generator-cli-$OAG_VERSION.jar"
+URL="https://repo1.maven.org/maven2/org/openapitools/openapi-generator-cli/$OAG_VERSION/openapi-generator-cli-$OAG_VERSION.jar"
+
+fetch() { curl -fsSL --retry 8 --retry-all-errors --retry-delay 5 --connect-timeout 20 -o "$2" "$1"; }
+sha1_of() { if command -v sha1sum >/dev/null 2>&1; then sha1sum "$1" | cut -d' ' -f1; else shasum -a 1 "$1" | cut -d' ' -f1; fi; }
+
+if [ ! -s "$JAR" ]; then
+  mkdir -p "$DIR"
+  part="$JAR.part.$$"
+  trap 'rm -f "$part" "$part.sha1"' EXIT
+  fetch "$URL" "$part" >&2
+  fetch "$URL.sha1" "$part.sha1" >&2
+  want="$(tr -d '[:space:]' < "$part.sha1" | cut -c1-40)"
+  [ "$(sha1_of "$part")" = "$want" ] || { echo "openapi-generator checksum mismatch" >&2; exit 1; }
+  mv "$part" "$JAR"
+fi
+echo "$JAR"

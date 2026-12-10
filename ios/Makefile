@@ -29,8 +29,8 @@ bootstrap: config
 # Runs anywhere: config drift, and generated-client drift when Docker is available.
 validate:
 	@python3 scripts/gen-config --check
-	@if command -v docker >/dev/null 2>&1; then scripts/codegen --check; \
-	else echo '{"check":"ios-codegen-drift","status":"blocked","detail":"Docker not found; CI runs this check on Ubuntu"}'; fi
+	@if command -v java >/dev/null 2>&1 || command -v docker >/dev/null 2>&1; then scripts/codegen --check; \
+	else echo '{"check":"ios-codegen-drift","status":"blocked","detail":"Java/Docker not found; CI runs this check on Ubuntu"}'; fi
 
 test: config
 	$(call need_macos,test)

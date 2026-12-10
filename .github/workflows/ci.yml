@@ -66,6 +66,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/streamology-ott-app-sdk
+          key: oag-7.10.0
       - run: pip install jsonschema pyyaml
       - run: python3 scripts/validate
       - run: |
@@ -91,6 +95,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/streamology-ott-app-sdk
+          key: oag-7.10.0
       - uses: actions/setup-node@v4
         with:
           node-version: "20"

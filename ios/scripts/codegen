@@ -13,15 +13,21 @@ OUT="$HERE/generated/OTTGeneratedAPI"
 PROPS="projectName=OTTGeneratedAPI,library=urlsession,useSPMFileStructure=true,swiftPackagePath=Sources/OTTGeneratedAPI,useClasses=false,readonlyProperties=true,hashableModels=true"
 GLOBAL="apiDocs=false,modelDocs=false,apiTests=false,modelTests=false"
 
-if ! command -v docker >/dev/null 2>&1; then
-  echo '{"component":"ios","target":"codegen","status":"blocked","detail":"install Docker to run the pinned OpenAPI Generator"}'
+# Prefer the shared pinned jar (no Docker Hub pull, cached across components); fall back to Docker.
+if command -v java >/dev/null 2>&1; then
+  JAR="$("$ROOT/scripts/oag-jar")"
+  rm -rf "$OUT"
+  java -jar "$JAR" generate -g swift6 -i "$ROOT/contract/openapi.yaml" -o "$OUT" \
+    --additional-properties="$PROPS" --global-property="$GLOBAL" >/dev/null
+elif command -v docker >/dev/null 2>&1; then
+  rm -rf "$OUT"
+  docker run --rm -v "$ROOT:/w" -u "$(id -u):$(id -g)" "openapitools/openapi-generator-cli:v${GEN_VERSION}" \
+    generate -g swift6 -i /w/contract/openapi.yaml -o /w/ios/generated/OTTGeneratedAPI \
+    --additional-properties="$PROPS" --global-property="$GLOBAL" >/dev/null
+else
+  echo '{"component":"ios","target":"codegen","status":"blocked","detail":"install Java 17+ or Docker to run the pinned OpenAPI Generator"}'
   exit 2
 fi
-
-rm -rf "$OUT"
-docker run --rm -v "$ROOT:/w" -u "$(id -u):$(id -g)" "openapitools/openapi-generator-cli:v${GEN_VERSION}" \
-  generate -g swift6 -i /w/contract/openapi.yaml -o /w/ios/generated/OTTGeneratedAPI \
-  --additional-properties="$PROPS" --global-property="$GLOBAL" >/dev/null
 
 # Drop packaging files this template does not use; keep sources and Package.swift.
 rm -rf "$OUT/OTTGeneratedAPI.podspec" "$OUT/Cartfile" "$OUT/git_push.sh" "$OUT/project.yml" \
