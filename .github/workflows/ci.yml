@@ -111,7 +111,7 @@ jobs:
       - run: make build COMPONENT=${{ matrix.component }}
       - run: make smoke COMPONENT=${{ matrix.component }}
 
-  # iOS and tvOS run xcodebuild test on simulators.
+  # iOS and tvOS run xcodebuild test on simulators (iPhone model is detected from the runner image).
   apple-macos:
     needs: [foundation, changes]
     if: needs.changes.outputs.apple != '[]'
