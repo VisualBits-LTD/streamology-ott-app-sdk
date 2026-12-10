@@ -132,9 +132,6 @@ public final class StreamologyClient: Sendable {
         if error is DecodingError || error is ResponseValidationError {
             return .responseValidation(ResponseValidationError(underlying: String(describing: error)))
         }
-        if let e = error as? URLSessionTransportError, case .noResponse = e {
-            return .network(NetworkError(underlying: String(describing: e), isOffline: false, isTimeout: false))
-        }
         // Unrecognised runtime errors mean the exchange failed before a valid response existed.
         return .network(NetworkError(underlying: String(describing: error), isOffline: false, isTimeout: false))
     }
