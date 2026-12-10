@@ -20,4 +20,4 @@ Paste this into your AI coding assistant from the repo root:
 
 ## Current state
 
-This is the foundation release. Component templates (`roku/`, `android/`, ...) and the proxies are stubs with their `AGENTS.md` only; `make` targets report them as `blocked` until they land.
+All five app templates and both proxies are implemented. The Roku, iOS, tvOS and Android UIs have not been run on physical devices; complete the device checklist yourself. Xcode targets report `blocked` off macOS and are tested in CI on macOS runners.

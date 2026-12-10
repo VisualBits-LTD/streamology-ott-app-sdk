@@ -49,7 +49,7 @@ Follow [SETUP.md](SETUP.md). It has a short checklist and a ready-made prompt yo
 
 ## Status
 
-Early foundation. The documents, contract and shared test data are in place; the app templates and proxies are being built component by component. See the specification for the plan.
+The five app templates (Roku, Android TV / Fire TV, Android, iOS, tvOS) and both proxies (Cloudflare Worker, self-hosted Go) are implemented. The specification is **Approved**, not yet marked Implemented: the Roku, iOS, tvOS and Android UIs have never been run on physical devices, and the Xcode tests run in CI on macOS runners. Device checklists remain for you to complete. See the specification.
 
 ## License
 

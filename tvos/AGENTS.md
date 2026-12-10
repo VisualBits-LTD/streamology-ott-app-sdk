@@ -1,6 +1,6 @@
 # tvos/AGENTS.md
 
-Apple TV template (Swift, SwiftUI, AVKit). Read the root `AGENTS.md` first. Status: **implemented, not yet verified on macOS** (authored on Linux; see Verification status).
+Apple TV template (Swift, SwiftUI, AVKit). Read the root `AGENTS.md` first. Status: **implemented**; Xcode build and tests run in CI on macOS, never run on a physical Apple TV (see Verification status).
 
 ## Layout
 - `project.yml` XcodeGen spec. The `.xcodeproj` is generated, git-ignored, never hand-edited.
@@ -39,7 +39,7 @@ Branding: edit `app.config.json`, then `make config -C tvos` and commit the rege
 XCTest with `URLProtocol` stubbing (`Tests/MockProxy.swift`) over `fixtures/mock-proxy/`; sample in `Tests/ProxyIntegrationTests.swift` (config load, login/token flow, tag-filtered clips, stream playback URL parse, non-2xx and network failures). No UI tests. `make test COMPONENT=tvos`.
 
 ## Verification status (honest)
-Authored on Linux: verified only config generation and drift check, YAML validity, contract sync, root `scripts/validate`. NOT verified (no Xcode/Swift here): XcodeGen output, package resolution, generator plugin output vs. wrapper code, Swift compilation, tests, Simulator run. Spec deviation: generated client is produced by the plugin at build time, not committed under `generated/`; run the first macOS build, then decide whether to commit generator output. Siri Remote focus and hardware decode need a real Apple TV.
+Locally on Linux only config generation, drift checks and `scripts/validate` can run; Xcode build and tests run in CI on a macOS runner (Simulator). Not verified on hardware. Spec deviation: generated client is produced by the plugin at build time, not committed under `generated/`; decide whether to commit generator output after your first macOS build. Siri Remote focus and hardware decode need a real Apple TV.
 
 ## Definition of done
 `make validate/test/build/smoke COMPONENT=tvos` pass on macOS; sample test extended for your app; real-device checklist: login, tag rails and search, live/clip/media playback, error and offline states, Siri Remote focus; no secrets in repo.

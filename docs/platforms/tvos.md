@@ -10,6 +10,6 @@ Agent-oriented summary. Full commands, layout and recovery: `tvos/AGENTS.md`. Sh
 - **Build output:** Xcode archive (macOS).
 - **Stable targets:** `make bootstrap|validate|test|build|smoke COMPONENT=tvos`. Each prints JSON status lines; report `pass`/`fail`/`blocked` exactly as printed.
 - **Contract changes:** regenerate the client (`make -C tvos codegen` where it exists), then `make validate COMPONENT=tvos` must show no drift.
-- **Caveat:** Authored on Linux and not yet verified on macOS; every Xcode target reports `blocked` off macOS.
+- **Caveat:** Never run on a physical Apple TV; Xcode tests run in CI on macOS runners, and every Xcode target reports `blocked` off macOS.
 - **Content:** live streams, clips by tag, search, and the media-files rail (imported clips played via `/clips/{id}/media`; see `docs/SPEC.md` section 4).
 - **Store:** Apple App Store (checklist in `docs/STORE_SUBMISSION.md`).
