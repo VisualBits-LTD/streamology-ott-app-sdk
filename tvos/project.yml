@@ -1,0 +1,55 @@
+# XcodeGen spec. The .xcodeproj is generated (`make bootstrap`) and never committed or hand-edited.
+name: StreamologyTV
+options:
+  deploymentTarget:
+    tvOS: "17.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Brand.xcconfig
+  Release: Config/Brand.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGNING_ALLOWED: "NO"
+packages:
+  StreamologyAPI:
+    path: Packages/StreamologyAPI
+targets:
+  StreamologyTV:
+    type: application
+    platform: tvOS
+    sources:
+      - App
+    dependencies:
+      - package: StreamologyAPI
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+  StreamologyTVTests:
+    type: bundle.unit-test
+    platform: tvOS
+    sources:
+      - Tests
+      # Shared fixtures, bundled as a folder so tests read mock-proxy/<name>.json.
+      - path: ../fixtures/mock-proxy
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: StreamologyTV
+      - package: StreamologyAPI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).tests
+schemes:
+  StreamologyTV:
+    build:
+      targets:
+        StreamologyTV: all
+    test:
+      targets:
+        - StreamologyTVTests
