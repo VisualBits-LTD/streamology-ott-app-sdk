@@ -1,0 +1,10 @@
+{
+  "library": "jvm-okhttp4",
+  "serializationLibrary": "kotlinx_serialization",
+  "packageName": "live.streamology.ott.generated",
+  "dateLibrary": "string",
+  "enumPropertyNaming": "UPPERCASE",
+  "useCoroutines": false,
+  "omitGradleWrapper": true,
+  "sourceFolder": "src/main/kotlin"
+}
