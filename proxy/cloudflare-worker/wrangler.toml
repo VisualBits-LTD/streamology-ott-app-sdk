@@ -1,0 +1,12 @@
+name = "streamology-ott-proxy"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+[vars]
+# Console origin (HTTPS only). Replace with your Console URL before deploying.
+CONSOLE_BASE_URL = "https://console.example.com"
+TOKEN_TTL_SECONDS = "3600"
+# Comma-separated origins allowed for CORS; empty disables CORS headers.
+ALLOWED_ORIGINS = ""
+
+# Secrets (never put values here): wrangler secret put CONSOLE_APP_TOKEN | VIEWER_USERS | TOKEN_SIGNING_KEY
