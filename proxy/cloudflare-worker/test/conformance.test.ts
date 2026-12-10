@@ -3,7 +3,8 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import cases from "../../conformance/cases.json";
 import worker, { createHandler, type Env } from "../src/index";
-import { hashPassword, signToken } from "../src/crypto";
+import { hashPassword, signToken, verifyPassword } from "../src/crypto";
+import vectors from "../../conformance/password-vectors.json";
 
 const fixtures = import.meta.glob("../../../fixtures/mock-proxy/*.json", { eager: true, import: "default" }) as Record<string, unknown>;
 const fixture = (name: string) => fixtures[`../../../fixtures/mock-proxy/${name}`];
@@ -27,14 +28,14 @@ function defaultFixture(url: URL): string {
   return url.searchParams.get("tag") === "news" ? "clips-list-tag-news.json" : "clips-list.json";
 }
 
-function stubUpstream(stub?: { status?: number; body_fixture?: string; network?: boolean }) {
+function stubUpstream(stub?: { status?: number; body_fixture?: string; network?: boolean; headers?: Record<string, string> }) {
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(typeof input === "string" || input instanceof URL ? input : input.url);
     captured.push({ url, headers: new Headers(init?.headers) });
     if (stub?.network) throw new TypeError("network down");
     const status = stub?.status ?? 200;
     const body = JSON.stringify(fixture(stub?.body_fixture ?? defaultFixture(url)));
-    return new Response(body, { status, headers: { "Content-Type": status >= 400 ? "application/problem+json" : "application/json", ETag: '"v1"', "Set-Cookie": "x=1", "Cache-Control": "public, max-age=60" } });
+    return new Response(body, { status, headers: { "Content-Type": status >= 400 ? "application/problem+json" : "application/json", ETag: '"v1"', "Set-Cookie": "x=1", ...stub?.headers } });
   });
 }
 
@@ -63,6 +64,17 @@ async function call(method: string, path: string, init: { headers?: Record<strin
   return handler.fetch(new Request(`https://proxy.test${path}`, { method, headers, body }), e);
 }
 
+const credential = async (kind?: string): Promise<Record<string, string>> => {
+  switch (kind) {
+    case "bearer": return bearer();
+    case "expired": return { Authorization: `Bearer ${await signToken(cases.config.viewer, 60, SIGNING_KEY, Date.now() - 7_200_000)}` };
+    case "bearer-forged": return { Authorization: `Bearer ${await signToken(cases.config.viewer, 3600, "another-key")}` };
+    case "basic": return { Authorization: `Basic ${btoa(`${cases.config.viewer}:${PASSWORD}`)}` };
+    case "basic-bad": return { Authorization: `Basic ${btoa(`${cases.config.viewer}:wrong`)}` };
+    default: return {};
+  }
+};
+
 async function bearer() {
   return { Authorization: `Bearer ${await signToken(cases.config.viewer, 3600, SIGNING_KEY)}` };
 }
@@ -71,12 +83,23 @@ describe("shared conformance cases", () => {
   for (const c of cases.cases as any[]) {
     it(c.id, async () => {
       stubUpstream(c.stub ? { ...c.stub } : undefined);
-      const headers = { ...(c.auth === "bearer" ? await bearer() : {}), ...(c.request.headers ?? {}) };
-      const res = await call(c.request.method, c.request.path, { headers, json: c.request.json });
+      // One client IP per case so setup requests and the main request share a rate-limit bucket.
+      const ip = `198.51.100.${++ipCounter}`;
+      const e: Env = { ...env, ...(c.env ?? {}) };
+      for (const b of c.before ?? []) {
+        for (let i = 0; i < b.times; i++) {
+          await (await call(b.request.method, b.request.path, { headers: { "CF-Connecting-IP": ip, ...(await credential(b.auth)), ...(b.request.headers ?? {}) }, json: b.request.json }, e)).text();
+        }
+      }
+      captured = [];
+      const headers = { "CF-Connecting-IP": ip, ...(await credential(c.auth)), ...(c.request.headers ?? {}) };
+      const res = await call(c.request.method, c.request.path, { headers, json: c.request.json }, e);
       const text = await res.text();
 
       expect(res.status).toBe(c.expect.status);
       for (const [k, v] of Object.entries(c.expect.headers ?? {})) expect(res.headers.get(k)).toBe(v);
+      for (const k of c.expect.headers_absent ?? []) expect(res.headers.get(k)).toBeNull();
+      if (c.expect.problem_title) expect(JSON.parse(text).title).toBe(c.expect.problem_title);
       if (c.expect.problem_code) {
         expect(res.headers.get("Content-Type")).toContain("application/problem+json");
         expect(JSON.parse(text).code).toBe(c.expect.problem_code);
@@ -154,7 +177,7 @@ describe("additional contract checks", () => {
     const ok = await call("GET", "/streams", { headers: await bearer() });
     expect(ok.headers.get("ETag")).toBe('"v1"');
     expect(ok.headers.get("Set-Cookie")).toBeNull();
-    expect(ok.headers.get("Cache-Control")).toBe("private, max-age=60");
+    expect(ok.headers.get("Cache-Control")).toBe("private");
     expect(ok.headers.get("X-Content-Type-Options")).toBe("nosniff");
 
     vi.stubGlobal("fetch", async () => new Response(null, { status: 304, headers: { ETag: '"v1"' } }));
@@ -214,5 +237,20 @@ describe("additional contract checks", () => {
     expect(pre.headers.get("Access-Control-Allow-Origin")).toBe("https://app.example");
     const other = await call("GET", "/streams", { headers: { ...(await bearer()), Origin: "https://evil.example" } }, e);
     expect(other.headers.get("Access-Control-Allow-Origin")).toBeNull();
+  });
+});
+
+describe("password hash vectors", () => {
+  it("verifies shared vectors identically to the Go proxy", async () => {
+    for (const v of vectors.vectors) {
+      expect(await verifyPassword(v.password, v.hash), v.id).toBe(v.valid);
+    }
+  });
+
+  it("generates hashes in the shared format", async () => {
+    const h = await hashPassword(PASSWORD);
+    const [scheme, iter, salt, key] = h.split("$");
+    expect([scheme, iter]).toEqual(["pbkdf2-sha256", "100000"]);
+    expect(`${salt}${key}`).toMatch(/^[A-Za-z0-9_-]+$/);
   });
 });

@@ -12,7 +12,8 @@ type Authenticator interface {
 	// Login validates credentials and returns a bearer token and its TTL in seconds.
 	Login(username, password string) (token string, expiresIn int, ok bool)
 	// Authenticate reports whether the request carries a valid credential.
-	// attempted is true when a credential was presented (for failure rate limiting).
+	// attempted is true only when a password was checked (HTTP Basic); failures of
+	// those checks feed the rate limiter. Bearer token failures never count.
 	Authenticate(r *http.Request) (ok bool, attempted bool)
 }
 
@@ -34,7 +35,7 @@ func NewLocal(users []User, signer *Signer) *Local {
 		m[u.Username] = u.PasswordHash
 	}
 	// Unknown usernames still burn a hash computation to blunt user enumeration by timing.
-	dummy, _ := hashWith("dummy", 1)
+	dummy, _ := hashWith("dummy", defaultIter)
 	return &Local{users: m, signer: signer, dummy: dummy}
 }
 
@@ -64,10 +65,10 @@ func (l *Local) Authenticate(r *http.Request) (bool, bool) {
 	switch {
 	case strings.EqualFold(scheme, "Bearer"):
 		_, err := l.signer.Verify(strings.TrimSpace(cred))
-		return err == nil, true
+		return err == nil, false
 	case strings.EqualFold(scheme, "Basic"):
 		u, p, ok := r.BasicAuth()
 		return ok && l.check(u, p), true
 	}
-	return false, h != ""
+	return false, false
 }

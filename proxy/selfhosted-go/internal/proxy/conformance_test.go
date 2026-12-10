@@ -2,6 +2,7 @@ package proxy_test
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -34,27 +35,40 @@ type recorded struct {
 }
 
 type stubSpec struct {
-	Status      int    `json:"status"`
-	BodyFixture string `json:"body_fixture"`
+	Status      int               `json:"status"`
+	BodyFixture string            `json:"body_fixture"`
+	Headers     map[string]string `json:"headers"`
+}
+
+type requestSpec struct {
+	Method  string            `json:"method"`
+	Path    string            `json:"path"`
+	Headers map[string]string `json:"headers"`
+	JSON    json.RawMessage   `json:"json"`
+}
+
+type beforeSpec struct {
+	Auth    string      `json:"auth"`
+	Request requestSpec `json:"request"`
+	Times   int         `json:"times"`
 }
 
 type caseSpec struct {
-	ID      string    `json:"id"`
-	Auth    string    `json:"auth"`
-	Stub    *stubSpec `json:"stub"`
-	Request struct {
-		Method  string            `json:"method"`
-		Path    string            `json:"path"`
-		Headers map[string]string `json:"headers"`
-		JSON    json.RawMessage   `json:"json"`
-	} `json:"request"`
-	Upstream json.RawMessage `json:"upstream"`
+	ID       string            `json:"id"`
+	Auth     string            `json:"auth"`
+	Env      map[string]string `json:"env"`
+	Stub     *stubSpec         `json:"stub"`
+	Before   []beforeSpec      `json:"before"`
+	Request  requestSpec       `json:"request"`
+	Upstream json.RawMessage   `json:"upstream"`
 	Expect   struct {
 		Status           int               `json:"status"`
 		Headers          map[string]string `json:"headers"`
 		BodyFixture      string            `json:"body_fixture"`
 		Match            string            `json:"match"`
+		HeadersAbsent    []string          `json:"headers_absent"`
 		ProblemCode      string            `json:"problem_code"`
+		ProblemTitle     string            `json:"problem_title"`
 		AbsentEverywhere []string          `json:"absent_everywhere"`
 	} `json:"expect"`
 }
@@ -118,7 +132,7 @@ func (h *harness) upstreamRequests() []recorded {
 	return append([]recorded(nil), h.reqs...)
 }
 
-func newHarness(t *testing.T, stub *stubSpec) *harness {
+func newHarness(t *testing.T, stub *stubSpec, env ...map[string]string) *harness {
 	t.Helper()
 	h := &harness{stub: stub, logs: &syncBuf{}}
 	up := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -143,6 +157,11 @@ func newHarness(t *testing.T, stub *stubSpec) *harness {
 				body = h.stub.BodyFixture
 			}
 		}
+		if h.stub != nil {
+			for k, v := range h.stub.Headers {
+				w.Header().Set(k, v)
+			}
+		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
 		_, _ = w.Write(fixture(t, body))
@@ -157,6 +176,13 @@ func newHarness(t *testing.T, stub *stubSpec) *harness {
 		APIBaseURL: up.URL, AppToken: appToken,
 		Users:      []auth.User{{Username: "viewer", PasswordHash: hash}},
 		SigningKey: []byte(signKey), TokenTTL: time.Hour,
+	}
+	if len(env) > 0 {
+		for _, o := range strings.Split(env[0]["ALLOWED_ORIGINS"], ",") {
+			if o = strings.TrimSpace(o); o != "" {
+				cfg.AllowedOrigins = append(cfg.AllowedOrigins, o)
+			}
+		}
 	}
 	h.signer = auth.NewSigner(cfg.SigningKey, cfg.TokenTTL)
 	logger := slog.New(slog.NewTextHandler(h.logs, nil))
@@ -185,6 +211,38 @@ func (h *harness) do(t *testing.T, method, path string, hdr map[string]string, b
 	return resp, b
 }
 
+// send issues a case request with the named credential kind (see conformance/SPEC.md).
+func (h *harness) send(t *testing.T, kind string, r requestSpec) (*http.Response, []byte) {
+	t.Helper()
+	hdr := map[string]string{}
+	for k, v := range r.Headers {
+		hdr[k] = v
+	}
+	switch kind {
+	case "bearer":
+		tok, _ := h.signer.Issue("viewer")
+		hdr["Authorization"] = "Bearer " + tok
+	case "expired":
+		old := auth.NewSigner([]byte(signKey), time.Hour)
+		old.SetClock(func() time.Time { return time.Now().Add(-2 * time.Hour) })
+		tok, _ := old.Issue("viewer")
+		hdr["Authorization"] = "Bearer " + tok
+	case "bearer-forged":
+		tok, _ := auth.NewSigner([]byte("another-key-another-key-another-key"), time.Hour).Issue("viewer")
+		hdr["Authorization"] = "Bearer " + tok
+	case "basic":
+		hdr["Authorization"] = "Basic " + base64.StdEncoding.EncodeToString([]byte("viewer:"+password))
+	case "basic-bad":
+		hdr["Authorization"] = "Basic " + base64.StdEncoding.EncodeToString([]byte("viewer:wrong"))
+	}
+	var body io.Reader
+	if len(r.JSON) > 0 {
+		body = bytes.NewReader(r.JSON)
+		hdr["Content-Type"] = "application/json"
+	}
+	return h.do(t, r.Method, r.Path, hdr, body)
+}
+
 func jsonEqual(t *testing.T, got, want []byte) bool {
 	t.Helper()
 	var a, b any
@@ -207,21 +265,17 @@ func TestConformance(t *testing.T) {
 	}
 	for _, c := range suite.Cases {
 		t.Run(c.ID, func(t *testing.T) {
-			h := newHarness(t, c.Stub)
-			hdr := map[string]string{}
-			for k, v := range c.Request.Headers {
-				hdr[k] = v
+			h := newHarness(t, c.Stub, c.Env)
+			for _, b := range c.Before {
+				for i := 0; i < b.Times; i++ {
+					h.send(t, b.Auth, b.Request)
+				}
+				// Setup requests are not asserted; the upstream log only covers the main request.
 			}
-			if c.Auth == "bearer" {
-				tok, _ := h.signer.Issue("viewer")
-				hdr["Authorization"] = "Bearer " + tok
-			}
-			var body io.Reader
-			if len(c.Request.JSON) > 0 {
-				body = bytes.NewReader(c.Request.JSON)
-				hdr["Content-Type"] = "application/json"
-			}
-			resp, got := h.do(t, c.Request.Method, c.Request.Path, hdr, body)
+			h.mu.Lock()
+			h.reqs = nil
+			h.mu.Unlock()
+			resp, got := h.send(t, c.Auth, c.Request)
 
 			if resp.StatusCode != c.Expect.Status {
 				t.Fatalf("status = %d, want %d (%s)", resp.StatusCode, c.Expect.Status, got)
@@ -244,6 +298,20 @@ func TestConformance(t *testing.T) {
 					}
 				} else if !jsonEqual(t, got, want) {
 					t.Errorf("body mismatch:\n got %s\nwant %s", got, want)
+				}
+			}
+			for _, k := range c.Expect.HeadersAbsent {
+				if resp.Header.Get(k) != "" {
+					t.Errorf("header %s present: %q", k, resp.Header.Get(k))
+				}
+			}
+			if c.Expect.ProblemTitle != "" {
+				var p struct {
+					Title string `json:"title"`
+				}
+				_ = json.Unmarshal(got, &p)
+				if p.Title != c.Expect.ProblemTitle {
+					t.Errorf("problem title = %q, want %q", p.Title, c.Expect.ProblemTitle)
 				}
 			}
 			if c.Expect.ProblemCode != "" {
@@ -466,9 +534,88 @@ func TestCORSAndHealthz(t *testing.T) {
 	if resp, _ := h.do(t, "GET", "/healthz", nil, nil); resp.StatusCode != 200 {
 		t.Errorf("healthz %d", resp.StatusCode)
 	}
-	// No origins configured: no CORS headers.
+	// No origins configured: no CORS headers (more cases live in cases.json).
 	resp, _ := h.do(t, "GET", "/healthz", map[string]string{"Origin": "https://x.example"}, nil)
 	if resp.Header.Get("Access-Control-Allow-Origin") != "" {
 		t.Error("CORS header without configured origins")
+	}
+}
+
+type passwordVectors struct {
+	Vectors []struct {
+		ID       string `json:"id"`
+		Hash     string `json:"hash"`
+		Password string `json:"password"`
+		Valid    bool   `json:"valid"`
+	} `json:"vectors"`
+}
+
+// TestPasswordVectors checks the shared hash format: hashes produced by either
+// proxy's tool (and both base64 alphabets) verify identically in both proxies.
+func TestPasswordVectors(t *testing.T) {
+	raw, err := os.ReadFile(repoRoot + "/proxy/conformance/password-vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pv passwordVectors
+	if err := json.Unmarshal(raw, &pv); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range pv.Vectors {
+		if got := auth.VerifyPassword(v.Password, v.Hash); got != v.Valid {
+			t.Errorf("%s: verify = %v, want %v", v.ID, got, v.Valid)
+		}
+		if v.Valid && auth.ValidateHash(v.Hash) != nil {
+			t.Errorf("%s: config validation rejects a verifiable hash", v.ID)
+		}
+		if !v.Valid && v.Password == password && auth.ValidateHash(v.Hash) == nil {
+			t.Errorf("%s: invalid hash passed config validation", v.ID)
+		}
+	}
+}
+
+func TestGeneratedHashFormat(t *testing.T) {
+	h, err := auth.HashPassword(password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := strings.Split(h, "$")
+	if len(parts) != 4 || parts[1] != "100000" || strings.ContainsAny(h, "+/=") {
+		t.Fatalf("unexpected hash shape %q", h)
+	}
+}
+
+func TestTrustedProxyHeader(t *testing.T) {
+	// Bad logins from distinct client IPs behind one trusted front end are limited separately.
+	up := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer up.Close()
+	hash, _ := auth.HashPassword(password)
+	cfg := &config.Config{APIBaseURL: up.URL, AppToken: appToken, Users: []auth.User{{Username: "viewer", PasswordHash: hash}}, SigningKey: []byte(signKey), TokenTTL: time.Hour, TrustedProxyHeader: "X-Real-Ip"}
+	front := httptest.NewServer(proxy.New(cfg, nil, up.Client(), nil))
+	defer front.Close()
+	login := func(ip string) int {
+		req, _ := http.NewRequest("POST", front.URL+"/auth/login", strings.NewReader(`{"username":"viewer","password":"bad"}`))
+		if ip != "" {
+			req.Header.Set("X-Real-Ip", ip)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	for i := 0; i < 5; i++ {
+		login("198.51.100.1")
+	}
+	if got := login("198.51.100.1"); got != 429 {
+		t.Errorf("same client: %d, want 429", got)
+	}
+	if got := login("198.51.100.2"); got != 401 {
+		t.Errorf("other client: %d, want 401", got)
+	}
+	// Garbage or missing header falls back to the peer address (a separate bucket).
+	if got := login("not-an-ip"); got != 401 {
+		t.Errorf("fallback: %d, want 401", got)
 	}
 }

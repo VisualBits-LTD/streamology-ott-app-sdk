@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"strconv"
@@ -15,13 +16,15 @@ import (
 )
 
 type Config struct {
-	APIBaseURL string // no trailing slash, HTTPS
+	APIBaseURL     string // no trailing slash, HTTPS
 	AppToken       string
 	Users          []auth.User
 	SigningKey     []byte
 	TokenTTL       time.Duration
 	AllowedOrigins []string
 	ListenAddr     string
+	// TrustedProxyHeader, when set, names the header a trusted TLS front end uses to pass the client IP.
+	TrustedProxyHeader string
 }
 
 // Load reads the shared contract names plus LISTEN_ADDR (default :8080).
@@ -67,6 +70,7 @@ func Load(getenv func(string) string) (*Config, error) {
 			c.TokenTTL = time.Duration(n) * time.Second
 		}
 	}
+	c.TrustedProxyHeader = http.CanonicalHeaderKey(strings.TrimSpace(getenv("TRUSTED_PROXY_HEADER")))
 	for _, o := range strings.Split(getenv("ALLOWED_ORIGINS"), ",") {
 		if o = strings.TrimSpace(o); o != "" {
 			c.AllowedOrigins = append(c.AllowedOrigins, o)

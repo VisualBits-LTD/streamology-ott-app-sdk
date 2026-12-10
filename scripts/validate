@@ -4,6 +4,7 @@ fixtures-vs-contract shape. Emits JSON lines with status pass|fail|blocked; exit
 import json
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,12 +22,32 @@ def load(path):
         return json.load(f)
 
 
-def walk(sub, exts):
+def candidate_files(sub):
+    """Tracked and untracked-but-not-ignored files (so generated code is covered and
+    node_modules/build output are not). Falls back to a directory walk outside git."""
+    try:
+        out = subprocess.run(
+            ["git", "-C", ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", sub],
+            capture_output=True, check=True,
+        ).stdout.decode().split("\0")
+        for rel in out:
+            path = os.path.join(ROOT, rel)
+            if rel and os.path.isfile(path):
+                yield path
+        return
+    except (OSError, subprocess.CalledProcessError):
+        pass
     for d, dirs, files in os.walk(os.path.join(ROOT, sub)):
-        dirs[:] = [x for x in dirs if x not in (".git", "node_modules", "build", "generated")]
+        dirs[:] = [x for x in dirs if x not in (".git", "node_modules", "build")]
         for n in files:
-            if n.endswith(exts):
-                yield os.path.join(d, n)
+            yield os.path.join(d, n)
+
+
+def walk(sub, exts, names=()):
+    for p in candidate_files(sub):
+        n = os.path.basename(p)
+        if n.endswith(exts) or n in names or any(n.startswith(x) for x in names if x.endswith(".")):
+            yield p
 
 
 def check_json_and_config():
@@ -50,10 +71,19 @@ def check_json_and_config():
     emit("config-schema", "fail" if errs else "pass", "; ".join(errs))
 
 
+# Source and configuration files (generated code included). `manifest` is the Roku manifest.
+CODE_EXTS = (
+    ".json", ".yaml", ".yml", ".toml", ".kt", ".kts", ".java", ".swift", ".brs", ".bs", ".ts", ".js", ".mjs",
+    ".go", ".py", ".sh", ".gradle", ".xml", ".properties", ".xcconfig", ".plist", ".env", ".cfg", ".ini",
+)
+DOC_EXTS = (".md", ".mdc", ".txt")
+CODE_NAMES = ("manifest", "Dockerfile", ".env.")
+
+
 def check_v2_only():
     hits = []
     pat = re.compile(r"/api/v1\b|\bapi/v1/")
-    for p in walk(".", (".json", ".yaml", ".yml", ".kt", ".swift", ".brs", ".ts", ".go")):
+    for p in walk(".", CODE_EXTS, CODE_NAMES):
         if pat.search(open(p, errors="ignore").read()):
             hits.append(os.path.relpath(p, ROOT))
     emit("v2-only", "fail" if hits else "pass", ", ".join(hits))
@@ -69,11 +99,44 @@ SECRETS = [
 
 def check_secrets():
     hits = []
-    for p in walk(".", (".json", ".yaml", ".yml", ".md", ".kt", ".swift", ".brs", ".ts", ".go", ".py", ".toml", ".env", ".mdc")):
+    for p in walk(".", CODE_EXTS + DOC_EXTS, CODE_NAMES + ("validate", "doctor")):
         text = open(p, errors="ignore").read()
         if any(s.search(text) for s in SECRETS):
             hits.append(os.path.relpath(p, ROOT))
     emit("secret-scan", "fail" if hits else "pass", ", ".join(hits))
+
+
+def check_contract_version():
+    """contract/CONTRACT_VERSION records the version and sha256 of the vendored contract."""
+    import hashlib
+    try:
+        rec = dict(l.split(": ", 1) for l in open(os.path.join(ROOT, "contract/CONTRACT_VERSION")).read().splitlines() if ": " in l)
+        raw = open(os.path.join(ROOT, "contract/openapi.yaml"), "rb").read()
+    except OSError as e:
+        emit("contract-version", "fail", str(e))
+        return
+    errs = []
+    if rec.get("sha256") != hashlib.sha256(raw).hexdigest():
+        errs.append("sha256 does not match contract/openapi.yaml (update CONTRACT_VERSION after changing the contract)")
+    m = re.search(rb"^  version: (\S+)", raw, re.M)
+    if not m or rec.get("version") != m.group(1).decode():
+        errs.append("version does not match info.version")
+    emit("contract-version", "fail" if errs else "pass", "; ".join(errs))
+
+
+def check_docs_links():
+    """Relative Markdown links and llms.txt links must resolve."""
+    bad = []
+    link = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
+    for p in walk(".", (".md", ".txt")):
+        if "node_modules" in p or os.path.basename(p) not in ("llms.txt",) and not p.endswith(".md"):
+            continue
+        for target in link.findall(open(p, errors="ignore").read()):
+            if re.match(r"[a-z]+:", target) or target.startswith("mailto:"):
+                continue
+            if not os.path.exists(os.path.normpath(os.path.join(os.path.dirname(p), target))):
+                bad.append(f"{os.path.relpath(p, ROOT)} -> {target}")
+    emit("doc-links", "fail" if bad else "pass", "; ".join(bad))
 
 
 def check_fixtures():
@@ -113,5 +176,7 @@ if __name__ == "__main__":
     check_json_and_config()
     check_v2_only()
     check_secrets()
+    check_contract_version()
+    check_docs_links()
     check_fixtures()
     sys.exit(1 if failed else 0)

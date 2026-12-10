@@ -9,9 +9,52 @@ permissions:
   contents: read
 
 # Same make targets as agents use (see AGENTS.md). Every component has a job.
-# `make validate` includes the secret scan, the config-schema check and the generated-client drift checks.
+# `foundation` always runs: repo-level checks plus drift checks that need no Worker toolchain. Every other job is
+# gated by `changes`, which maps changed paths to components (shared inputs such as the contract, fixtures,
+# scripts and this workflow re-run everything).
 jobs:
-  # Repo-level checks plus codegen drift for every generated client (Kotlin x2, Swift) on Ubuntu.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      ubuntu: ${{ steps.filter.outputs.ubuntu }}
+      apple: ${{ steps.filter.outputs.apple }}
+      roku: ${{ steps.filter.outputs.roku }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: filter
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -eu
+          if [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            files=ALL
+          else
+            files=$(git diff --name-only "$BASE" HEAD)
+          fi
+          hit() { [ "$files" = ALL ] || printf '%s\n' "$files" | grep -Eq "$1"; }
+          shared='^(contract/|fixtures/|examples/config/|scripts/|Makefile$|app\.config\.schema\.json$|setup\.manifest\.json$|\.github/workflows/ci\.yml$)'
+          proxy_shared='^proxy/(CONTRACT\.md|conformance/)'
+          ubuntu=""
+          add() { ubuntu="${ubuntu:+$ubuntu,}\"$1\""; }
+          if hit "$shared|$proxy_shared|^proxy/cloudflare-worker/"; then add proxy/cloudflare-worker; fi
+          if hit "$shared|$proxy_shared|^proxy/selfhosted-go/"; then add proxy/selfhosted-go; fi
+          if hit "$shared|^android/"; then add android; fi
+          if hit "$shared|^androidtv-firetv/"; then add androidtv-firetv; fi
+          apple=""
+          if hit "$shared|^ios/"; then apple="${apple:+$apple,}\"ios\""; fi
+          if hit "$shared|^tvos/"; then apple="${apple:+$apple,}\"tvos\""; fi
+          roku=false
+          if hit "$shared|^roku/"; then roku=true; fi
+          {
+            echo "ubuntu=[$ubuntu]"
+            echo "apple=[$apple]"
+            echo "roku=$roku"
+          } >> "$GITHUB_OUTPUT"
+
+  # Repo-level checks plus codegen/config drift for every generated client (Kotlin x2, Swift). Deliberately does not
+  # run root `make validate`: that also typechecks the Worker and compiles Roku, which need their own bootstrap.
   foundation:
     runs-on: ubuntu-latest
     steps:
@@ -23,21 +66,22 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
       - run: pip install jsonschema pyyaml
-      - run: make bootstrap COMPONENT=roku
-      - run: make validate
+      - run: python3 scripts/validate
+      - run: |
+          for c in android androidtv-firetv ios tvos; do
+            make validate COMPONENT=$c
+          done
       - run: python3 scripts/doctor proxy/selfhosted-go
 
   proxies-android-ubuntu:
+    needs: [foundation, changes]
+    if: needs.changes.outputs.ubuntu != '[]'
     runs-on: ubuntu-latest
-    needs: foundation
     strategy:
       fail-fast: false
       matrix:
-        component: [proxy/cloudflare-worker, proxy/selfhosted-go, android, androidtv-firetv]
+        component: ${{ fromJSON(needs.changes.outputs.ubuntu) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -61,12 +105,13 @@ jobs:
 
   # iOS and tvOS run xcodebuild test on simulators.
   apple-macos:
+    needs: [foundation, changes]
+    if: needs.changes.outputs.apple != '[]'
     runs-on: macos-latest
-    needs: foundation
     strategy:
       fail-fast: false
       matrix:
-        component: [ios, tvos]
+        component: ${{ fromJSON(needs.changes.outputs.apple) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -81,8 +126,9 @@ jobs:
   # Roku device tests need a physical device and are reported "blocked" here; CI validates and builds the package
   # and runs the Node simulator logic tests.
   roku:
+    needs: [foundation, changes]
+    if: needs.changes.outputs.roku == 'true'
     runs-on: ubuntu-latest
-    needs: foundation
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

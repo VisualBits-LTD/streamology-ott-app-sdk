@@ -14,14 +14,17 @@ import (
 )
 
 const (
-	hashScheme    = "pbkdf2-sha256"
-	defaultIter   = 600000 // OWASP guidance for PBKDF2-HMAC-SHA256
-	maxIter       = 5000000
+	hashScheme = "pbkdf2-sha256"
+	// Shared VIEWER_USERS hash format (proxy/CONTRACT.md): 100000 iterations is the
+	// ceiling Cloudflare Workers allow, so both proxies generate and accept at most that.
+	defaultIter   = 100000
+	maxIter       = 100000
 	saltLen       = 16
 	derivedKeyLen = 32
 )
 
-// HashPassword returns "pbkdf2-sha256$<iterations>$<salt b64>$<key b64>".
+// HashPassword returns "pbkdf2-sha256$<iterations>$<salt>$<key>" with URL-safe
+// base64 without padding, the format shared with the Worker proxy.
 func HashPassword(password string) (string, error) {
 	return hashWith(password, defaultIter)
 }
@@ -35,7 +38,7 @@ func hashWith(password string, iter int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	enc := base64.RawStdEncoding
+	enc := base64.RawURLEncoding
 	return fmt.Sprintf("%s$%d$%s$%s", hashScheme, iter, enc.EncodeToString(salt), enc.EncodeToString(key)), nil
 }
 
@@ -67,13 +70,21 @@ func parseHash(encoded string) (int, []byte, []byte, error) {
 	if err != nil || iter < 1 || iter > maxIter {
 		return 0, nil, nil, errors.New("invalid iteration count")
 	}
-	salt, err := base64.RawStdEncoding.DecodeString(parts[2])
+	salt, err := decodeB64(parts[2])
 	if err != nil || len(salt) == 0 {
 		return 0, nil, nil, errors.New("invalid salt")
 	}
-	key, err := base64.RawStdEncoding.DecodeString(parts[3])
+	key, err := decodeB64(parts[3])
 	if err != nil || len(key) == 0 {
 		return 0, nil, nil, errors.New("invalid key")
 	}
 	return iter, salt, key, nil
+}
+
+// decodeB64 accepts the URL-safe alphabet (canonical) and the standard alphabet,
+// with or without padding, so hashes from either tool load.
+func decodeB64(v string) ([]byte, error) {
+	v = strings.TrimRight(v, "=")
+	v = strings.NewReplacer("+", "-", "/", "_").Replace(v)
+	return base64.RawURLEncoding.DecodeString(v)
 }

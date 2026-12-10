@@ -9,7 +9,7 @@ var problemTitles = map[string]string{
 	"unauthenticated":     "Unauthenticated",
 	"not_found":           "Not Found",
 	"method_not_allowed":  "Method Not Allowed",
-	"rate_limited":        "Rate Limited",
+	"rate_limited":        "Too Many Requests",
 	"service_unavailable": "Service Unavailable",
 	"bad_request":         "Bad Request",
 }

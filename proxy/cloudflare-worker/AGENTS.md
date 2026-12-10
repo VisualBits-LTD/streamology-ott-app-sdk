@@ -28,7 +28,7 @@ npx wrangler secret put VIEWER_USERS        # JSON: [{"username":"...","password
 Local dev uses an untracked `.dev.vars` (gitignored). Never commit it.
 
 ### Generating password hashes
-`npm run hash-password -- <username>` prompts for the password without echo (or reads stdin when piped) and prints `{"username","password_hash"}` (`pbkdf2-sha256$100000$salt$hash`). Combine entries into the `VIEWER_USERS` JSON array. PBKDF2 is capped at 100000 iterations by workerd.
+`npm run hash-password -- <username>` prompts for the password without echo (or reads stdin when piped) and prints `{"username","password_hash"}` (`pbkdf2-sha256$100000$salt$hash`, shared with the Go proxy; see `proxy/CONTRACT.md`). Combine entries into the `VIEWER_USERS` JSON array. PBKDF2 is capped at 100000 iterations by workerd.
 
 ## Deploy
 **Ask for explicit user confirmation first.** Then: set the vars and secrets above, run `make test build`, `npx wrangler deploy`, and verify `curl -i https://<worker>/streams` returns `401` with `WWW-Authenticate: Bearer`. Rollback: `npx wrangler rollback`.
@@ -36,9 +36,10 @@ Local dev uses an untracked `.dev.vars` (gitignored). Never commit it.
 ## Behavior notes
 - Authentication happens before routing, so unauthenticated requests (any method/path except `POST /auth/login`) get 401 and never reach the Streamology API.
 - Pluggable auth: `createHandler(authHook)` in `src/index.ts` replaces the verifier (`(request, env) => subject | null`); the default accepts Bearer tokens then Basic.
-- Login rate limiting is per client IP and per isolate (5 failures/60 s, then 429); add a Cloudflare rate-limiting rule on `/auth/login` for a global limit.
+- Failed password checks (login and Basic) are rate limited per `CF-Connecting-IP` and per isolate (5 failures/60 s, then 429 with `Retry-After: 60`); Bearer failures never count. Add a Cloudflare rate-limiting rule on `/auth/login` for a global limit. Cloudflare terminates TLS, so no trusted-proxy setting is needed.
+- `GET /healthz` (and `HEAD`) is unauthenticated and returns `200 ok`.
 - Logs contain only method, path and status.
-- Contract readings: `GET /auth/login` returns 405 with `Allow: POST`; `OPTIONS` is answered (204) only for origins in `ALLOWED_ORIGINS`; `Cache-Control` from the Streamology API is passed through with `private` enforced (`no-store` for `include=media`).
+- Contract readings: `GET /auth/login` returns 405 with `Allow: POST`; `OPTIONS` is answered (204) only for origins in `ALLOWED_ORIGINS`; `Cache-Control` is normalized per `proxy/CONTRACT.md` (`public` stripped, `private` ensured, `no-store` for `include=media` or an upstream `no-store`); upstream `3xx` (except `304`) becomes `503`.
 
 ## Recovery
 - Conformance failure: fix the Worker to match `proxy/CONTRACT.md`, never the suite, unless the contract changes for both proxies.

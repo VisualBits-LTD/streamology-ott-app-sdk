@@ -32,7 +32,7 @@ mindmap
 flowchart TD
   C[Your Streamology account] --> L[Live streams<br/>happening now]
   C --> K[Clips<br/>saved moments]
-  C --> F[Media files<br/>the video behind a clip]
+  C --> F[Media files<br/>clips you imported, with no live source]
   K -->|labelled with| T[Tags]
   T --> R[Home rows, categories, search]
 ```

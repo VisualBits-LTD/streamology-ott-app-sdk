@@ -31,6 +31,24 @@ const LOGIN_WINDOW_MS = 60_000;
 // rate-limiting rule on /auth/login for a global limit.
 const failures = new Map<string, { count: number; reset: number }>();
 
+// Only password checks (login and HTTP Basic) are rate limited; Bearer tokens never count.
+function rateLimited(client: string): boolean {
+  const entry = failures.get(client);
+  return !!entry && entry.reset > Date.now() && entry.count >= LOGIN_MAX_FAILURES;
+}
+
+function recordFailure(client: string): void {
+  const now = Date.now();
+  const entry = failures.get(client);
+  const cur = entry && entry.reset > now ? entry : { count: 0, reset: now + LOGIN_WINDOW_MS };
+  cur.count++;
+  failures.set(client, cur);
+  if (failures.size > 10000) for (const [k, v] of failures) if (v.reset <= now) failures.delete(k);
+}
+
+const clientOf = (request: Request) => request.headers.get("CF-Connecting-IP") ?? "unknown";
+const tooManyRequests = () => problem("rate_limited", { "Retry-After": "60" });
+
 function problem(code: string, extra: Record<string, string> = {}): Response {
   const [status, title] = PROBLEM_TITLES[code];
   return new Response(
@@ -108,10 +126,8 @@ export const defaultAuthHook: AuthHook = async (request, env) => {
 };
 
 async function login(request: Request, env: Env): Promise<Response> {
-  const client = request.headers.get("CF-Connecting-IP") ?? "unknown";
-  const now = Date.now();
-  const entry = failures.get(client);
-  if (entry && entry.reset > now && entry.count >= LOGIN_MAX_FAILURES) return problem("rate_limited");
+  const client = clientOf(request);
+  if (rateLimited(client)) return tooManyRequests();
 
   let body: { username?: unknown; password?: unknown } = {};
   try {
@@ -125,12 +141,9 @@ async function login(request: Request, env: Env): Promise<Response> {
     !!env.TOKEN_SIGNING_KEY &&
     (await checkCredentials(env, body.username, body.password));
   if (!ok) {
-    const cur = entry && entry.reset > now ? entry : { count: 0, reset: now + LOGIN_WINDOW_MS };
-    cur.count++;
-    failures.set(client, cur);
+    recordFailure(client);
     return unauthenticated();
   }
-  failures.delete(client);
   const ttl = Number(env.TOKEN_TTL_SECONDS) > 0 ? Number(env.TOKEN_TTL_SECONDS) : 3600;
   const token = await signToken(body.username as string, ttl, env.TOKEN_SIGNING_KEY);
   return new Response(JSON.stringify({ token, token_type: "Bearer", expires_in: ttl }), {
@@ -158,42 +171,53 @@ async function forward(request: Request, env: Env, upstreamPath: string, search:
   } catch {
     return problem("service_unavailable");
   }
-  if ([502, 503, 504].includes(upstream.status)) return problem("service_unavailable");
+  // Redirects are never followed or relayed (a Location could point anywhere); 304 is not a redirect.
+  const st = upstream.status;
+  if ([502, 503, 504].includes(st) || (st >= 300 && st < 400 && st !== 304)) return problem("service_unavailable");
 
   const out = new Headers({ "X-Content-Type-Options": "nosniff" });
   for (const h of ["Content-Type", "ETag"]) {
     const v = upstream.headers.get(h);
     if (v) out.set(h, v);
   }
-  // Responses are per-viewer: never shared-cacheable, and include=media never cached.
-  const noStore = new URL(request.url).searchParams.get("include")?.includes("media");
-  let cc = upstream.headers.get("Cache-Control") ?? "";
-  if (noStore || /no-store/i.test(cc)) {
+  // Responses are per-viewer: never shared-cacheable. include=media or an upstream
+  // no-store directive (exact match) yields no-store; "public" is stripped and "private" ensured.
+  const wantsMedia = new URL(request.url).searchParams.getAll("include").some((v) => v.split(",").some((p) => p.trim() === "media"));
+  const directives = (upstream.headers.get("Cache-Control") ?? "").split(",").map((d) => d.trim()).filter(Boolean);
+  const name = (d: string) => d.split("=")[0].toLowerCase();
+  let cc: string;
+  if (wantsMedia || directives.some((d) => name(d) === "no-store")) {
     cc = "no-store";
   } else {
-    cc = cc.split(",").map((s) => s.trim()).filter((s) => s && !/^public$/i.test(s)).join(", ");
-    cc = /(^|, )private/i.test(cc) ? cc : cc ? `private, ${cc}` : "private";
+    const kept = directives.filter((d) => name(d) !== "public");
+    cc = (kept.some((d) => name(d) === "private") ? kept : ["private", ...kept]).join(", ");
   }
   out.set("Cache-Control", cc);
   return new Response(upstream.status === 304 ? null : upstream.body, { status: upstream.status, headers: out });
 }
 
-function withCors(request: Request, env: Env, res: Response): Response {
+// "*" answers with a literal "*"; otherwise the matching origin is echoed with Vary: Origin.
+function corsOrigin(request: Request, env: Env): { value: string; vary: boolean } | null {
   const origin = request.headers.get("Origin");
   const allowed = (env.ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  if (!origin || !allowed.includes(origin)) return res;
+  if (!origin) return null;
+  if (allowed.includes("*")) return { value: "*", vary: false };
+  return allowed.includes(origin) ? { value: origin, vary: true } : null;
+}
+
+function withCors(request: Request, env: Env, res: Response): Response {
+  const cors = corsOrigin(request, env);
+  if (!cors) return res;
   const out = new Response(res.body, res);
-  out.headers.set("Access-Control-Allow-Origin", origin);
-  out.headers.append("Vary", "Origin");
+  out.headers.set("Access-Control-Allow-Origin", cors.value);
+  if (cors.vary) out.headers.append("Vary", "Origin");
   out.headers.set("Access-Control-Expose-Headers", "ETag");
   return out;
 }
 
 async function route(request: Request, env: Env, authHook: AuthHook): Promise<Response> {
   const url = new URL(request.url);
-  const origin = request.headers.get("Origin");
-  const allowed = (env.ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  if (request.method === "OPTIONS" && origin && allowed.includes(origin)) {
+  if (request.method === "OPTIONS" && corsOrigin(request, env)) {
     return new Response(null, {
       status: 204,
       headers: {
@@ -204,12 +228,24 @@ async function route(request: Request, env: Env, authHook: AuthHook): Promise<Re
     });
   }
 
+  if (url.pathname === "/healthz") {
+    if (request.method !== "GET" && request.method !== "HEAD") return problem("method_not_allowed", { Allow: "GET, HEAD" });
+    return new Response(request.method === "HEAD" ? null : "ok\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
+
   if (url.pathname === "/auth/login") {
     return request.method === "POST" ? login(request, env) : problem("method_not_allowed", { Allow: "POST" });
   }
 
   // Authenticate before any routing or upstream call.
-  if (!(await authHook(request, env))) return unauthenticated();
+  // A Basic attempt is refused up front while the client is blocked; its failures are counted.
+  const basic = /^basic\s/i.test(request.headers.get("Authorization") ?? "");
+  const client = clientOf(request);
+  if (basic && rateLimited(client)) return tooManyRequests();
+  if (!(await authHook(request, env))) {
+    if (basic) recordFailure(client);
+    return unauthenticated();
+  }
 
   const upstreamPath = matchRoute(url.pathname);
   if (!upstreamPath) return problem("not_found");

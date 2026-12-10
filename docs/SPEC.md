@@ -76,7 +76,7 @@ sequenceDiagram
 
 - Live streams: list, detail, live/offline status, HLS playback.
 - Clips: list, detail, playback. **Clips have tags; tags are the organizer** for browsing, search and structure (home rails, categories, search filters). Clip list filtering uses the v2 `tag` / `tags[]` / `tag_match` parameters.
-- Media files: list, detail, playback, through the v2 endpoints that expose them (field set confirmed against Streamology API docs during contract curation).
+- Media files: Streamology API v2 has no separate media-file endpoints (checked against the published v2 API docs and routes). The "media files" rail lists **imported clips** (clips without a source stream) and plays them through `GET /clips/{id}/media`. If Streamology later publishes media-file endpoints, add them to `contract/openapi.yaml`, the fixtures and both proxies' allow-list and conformance cases, then regenerate the clients.
 - Native playback: Roku Video node, Media3/ExoPlayer (Android), AVPlayer (Apple).
 - **Roku:** plain SceneGraph with no dependency on SGDEX (Roku ends SGDEX support 2027-01-31). Roku's MIT-licensed `scenegraph-master-sample` is a structural reference only.
 - **Fire TV:** the Kotlin/Android template targets Android-based Fire OS devices only and does not cover Vega OS (React Native) devices. `androidtv-firetv/AGENTS.md` tells the agent to confirm the device generation first.
@@ -89,10 +89,9 @@ streamology-ott-app-sdk/
 ├── CLAUDE.md  GEMINI.md             # shims that point to AGENTS.md
 ├── setup.manifest.json  app.config.schema.json  Makefile
 ├── LICENSE  NOTICE  TRADEMARKS.md  CONTRIBUTING.md  SECURITY.md
-├── api/
-│   ├── openapi.v2.yaml        # curated contract (vendored copy)
-│   ├── CONTRACT_VERSION       # Streamology API version/hash of the copy
-│   └── generator/             # generator config/templates
+├── contract/
+│   ├── openapi.yaml           # curated contract (vendored copy)
+│   └── CONTRACT_VERSION       # contract version and content hash of the copy
 ├── .github/copilot-instructions.md  .cursor/rules/   # shims (§6)
 ├── docs/
 │   ├── SPEC.md  CONCEPTS.md  ARCHITECTURE.md  CLIENT_SEMANTICS.md  STORE_SUBMISSION.md
@@ -103,8 +102,9 @@ streamology-ott-app-sdk/
 │   ├── conformance/           # shared proxy conformance suite
 │   ├── cloudflare-worker/     # TypeScript, recommended (AGENTS.md)
 │   └── selfhosted-go/         # Go container/binary (AGENTS.md)
-├── scripts/                   # doctor, codegen, config generator, verify-generated, lint wrappers
-├── fixtures/mock-proxy/       # JSON responses derived from api/openapi.v2.yaml, shared by all templates' tests
+├── scripts/                   # doctor, repo-level validate (fixtures, secret scan, v2-only)
+│                              # codegen and config generators live in each template (scripts/ or tools/)
+├── fixtures/mock-proxy/       # JSON responses derived from contract/openapi.yaml, shared by all templates' tests
 ├── examples/config/           # per-platform app.config examples
 └── .github/workflows/         # per-platform and per-proxy CI, conformance run, codegen drift check
 ```
@@ -163,7 +163,7 @@ Every template implements the same modules:
 | --- | --- |
 | Config / branding | App name, `baseUrl`, colours, logo/splash, feature flags. Generated from `app.config.json` into each platform's native config (`BrandConfig.kt`, `BrandConfig.swift`, Roku `config`; §6). No app token in it. |
 | API client | Generated (§8) plus a thin wrapper: error model, timeouts, retry, `baseUrl`, token/provider. |
-| Home rails | Rails and categories built from clip tags, plus a live-streams rail and a media-files rail; pagination per `API_V2_CONVENTIONS.md`; tag-based search. |
+| Home rails | Rails and categories built from clip tags, plus a live-streams rail and a media-files rail (imported clips, see §4); pagination per `API_V2_CONVENTIONS.md`; tag-based search. |
 | Clip / stream detail | Title, description, tags, live status, play entry point. |
 | Player | Native HLS playback, buffering/error handling, remote/D-pad controls on TV. |
 | Error states | Maps `ApiError`, `NetworkError`, `ResponseValidationError` and their stable codes to user states with retry; offline stream is distinct from network failure. |
@@ -174,8 +174,8 @@ TV templates are fully focus/remote navigable; phones support rotation and PiP w
 ## 8. Codegen pipeline
 
 1. The Streamology API publishes a **curated, versioned OpenAPI v2 document** (v2 only, not Scribe output) covering the routes the apps use.
-2. The repo vendors it as `api/openapi.v2.yaml` with `CONTRACT_VERSION`; a scheduled job opens a PR when Streamology publishes a new version.
-3. `scripts/codegen` generates Kotlin (OpenAPI Generator, kotlinx.serialization) and Swift clients. The BrightScript client is hand-written and validated against the contract by a fixture test (paths, params, response shape).
+2. The repo vendors it as `contract/openapi.yaml` with `contract/CONTRACT_VERSION`. Updating is manual: replace the file, bump `CONTRACT_VERSION`, regenerate every client. (An automated update PR is possible future work.)
+3. Each Kotlin/Swift template has a `codegen` script (`scripts/codegen` or `tools/codegen.sh`) that generates Kotlin (OpenAPI Generator, kotlinx.serialization) and Swift clients. The BrightScript client is hand-written and validated against the contract by a fixture test (paths, params, response shape).
 4. Generated code is committed under `generated/` with a header; CI fails on regeneration drift.
 5. The wrapper layer follows the Streamology web SDK semantics (stable error codes, bearer token, base URL handling); contract tests keep codes identical across platforms.
 
@@ -197,7 +197,7 @@ Each template ships a **small working sample integration test** so a customer's 
 | `ios`, `tvos` | XCTest with `URLProtocol` stubbing or a local mock server | `xcodebuild test` on the Simulator, GitHub-hosted macOS runners |
 | `roku` | Rooibos (Roku Test Framework): BrightScript tests of the client against fixtures | Run on a sideloaded physical device, reported passed/failed/blocked. A Node `brs`-style interpreter run in CI only where it can execute the client logic (**to verify**) |
 
-**Fixtures:** `fixtures/mock-proxy/` holds JSON responses derived from the curated OpenAPI, shared by all templates; the drift check keeps them aligned with `api/openapi.v2.yaml`.
+**Fixtures:** `fixtures/mock-proxy/` holds JSON responses derived from the curated OpenAPI, shared by all templates; the drift check keeps them aligned with `contract/openapi.yaml`.
 
 **CI (GitHub Actions):** Ubuntu runners for proxies, Android/Fire TV, lint and codegen drift; macOS runners for iOS/tvOS; Roku device tests are manual and reported **blocked** in CI.
 

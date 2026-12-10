@@ -8,16 +8,19 @@
 - [setup.manifest.json](setup.manifest.json): pinned tools per platform
 
 ## Contract and data
-- [contract/openapi.yaml](contract/openapi.yaml): curated v2 subset (proposed for publication by Streamology)
+- [contract/openapi.yaml](contract/openapi.yaml): curated v2 subset (proposed for publication by Streamology); [contract/CONTRACT_VERSION](contract/CONTRACT_VERSION)
+- [docs/CLIENT_SEMANTICS.md](docs/CLIENT_SEMANTICS.md): error model, token provider, baseUrl, tag filters
 - [fixtures/mock-proxy/](fixtures/mock-proxy/): shared JSON responses
 - [app.config.schema.json](app.config.schema.json) and [examples/config/](examples/config/)
 
 ## Proxy
 - [proxy/CONTRACT.md](proxy/CONTRACT.md)
-- [proxy/conformance/SPEC.md](proxy/conformance/SPEC.md)
+- [proxy/conformance/SPEC.md](proxy/conformance/SPEC.md), [proxy/conformance/cases.json](proxy/conformance/cases.json), [proxy/conformance/password-vectors.json](proxy/conformance/password-vectors.json)
 
 ## Platforms
 - [roku/AGENTS.md](roku/AGENTS.md), [android/AGENTS.md](android/AGENTS.md), [androidtv-firetv/AGENTS.md](androidtv-firetv/AGENTS.md), [tvos/AGENTS.md](tvos/AGENTS.md), [ios/AGENTS.md](ios/AGENTS.md)
+- Per-platform summaries: [roku](docs/platforms/roku.md), [android](docs/platforms/android.md), [androidtv-firetv](docs/platforms/androidtv-firetv.md), [tvos](docs/platforms/tvos.md), [ios](docs/platforms/ios.md)
+- [docs/STORE_SUBMISSION.md](docs/STORE_SUBMISSION.md): store submission checklists
 - [proxy/cloudflare-worker/AGENTS.md](proxy/cloudflare-worker/AGENTS.md), [proxy/selfhosted-go/AGENTS.md](proxy/selfhosted-go/AGENTS.md)
 
 ## Design

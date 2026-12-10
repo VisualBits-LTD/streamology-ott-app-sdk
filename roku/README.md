@@ -1,0 +1,9 @@
+# Roku template
+
+A branded, fully native Roku app that plays your Streamology live streams, clips (organized by tag) and media files through your proxy.
+
+1. Copy `../examples/config/roku.app.config.json` to `../app.config.json`, then set your app name, colors, assets and proxy `baseUrl`. Never put an access key in the app.
+2. Run the setup checks: `python3 ../scripts/doctor roku`, then `make bootstrap validate test build COMPONENT=roku` from the repository root.
+3. Run the app on a device and check sign-in, rows, search and playback.
+
+An AI coding assistant should start from [`AGENTS.md`](AGENTS.md) in this folder and [`../docs/platforms/roku.md`](../docs/platforms/roku.md). Store steps: [`../docs/STORE_SUBMISSION.md`](../docs/STORE_SUBMISSION.md).

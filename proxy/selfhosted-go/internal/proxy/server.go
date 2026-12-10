@@ -104,10 +104,12 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 
 	// Authentication precedes routing so unauthenticated callers learn nothing
 	// about the allow-list and no upstream call can occur.
-	key := clientKey(r)
-	if s.limit.blocked(key) {
-		w.Header().Set("Retry-After", "60")
-		writeProblem(w, http.StatusTooManyRequests, "rate_limited")
+	// Only password checks are rate limited: a Basic attempt is refused up front
+	// while the client is blocked, whereas Bearer tokens (including expired ones)
+	// neither count nor get blocked.
+	key := s.clientKey(r)
+	if isBasic(r) && s.limit.blocked(key) {
+		s.rateLimited(w)
 		return
 	}
 	ok, attempted := s.auth.Authenticate(r)
@@ -194,8 +196,9 @@ func (s *Server) forward(w http.ResponseWriter, r *http.Request, path string) {
 	}
 }
 
-// cacheControl passes upstream policy through but forces per-viewer privacy and
-// never allows caching when include=media was requested.
+// cacheControl enforces the contract: no-store when include=media was requested or
+// upstream says no-store (exact directive match); otherwise upstream directives minus
+// "public", with "private" always present.
 func cacheControl(upstream string, q url.Values) string {
 	for _, v := range q["include"] {
 		for _, p := range strings.Split(v, ",") {
@@ -204,21 +207,43 @@ func cacheControl(upstream string, q url.Values) string {
 			}
 		}
 	}
-	l := strings.ToLower(upstream)
-	switch {
-	case upstream == "":
-		return "private"
-	case strings.Contains(l, "private") || strings.Contains(l, "no-store"):
-		return upstream
+	var keep []string
+	private := false
+	for _, d := range strings.Split(upstream, ",") {
+		d = strings.TrimSpace(d)
+		name := strings.ToLower(strings.SplitN(d, "=", 2)[0])
+		switch name {
+		case "":
+		case "no-store":
+			return "no-store"
+		case "public":
+		case "private":
+			private = true
+			keep = append(keep, d)
+		default:
+			keep = append(keep, d)
+		}
 	}
-	return "private, " + upstream
+	if !private {
+		keep = append([]string{"private"}, keep...)
+	}
+	return strings.Join(keep, ", ")
+}
+
+func (s *Server) rateLimited(w http.ResponseWriter) {
+	w.Header().Set("Retry-After", "60")
+	writeProblem(w, http.StatusTooManyRequests, "rate_limited")
+}
+
+func isBasic(r *http.Request) bool {
+	scheme, _, _ := strings.Cut(r.Header.Get("Authorization"), " ")
+	return strings.EqualFold(scheme, "Basic")
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	key := clientKey(r)
+	key := s.clientKey(r)
 	if s.limit.blocked(key) {
-		w.Header().Set("Retry-After", "60")
-		writeProblem(w, http.StatusTooManyRequests, "rate_limited")
+		s.rateLimited(w)
 		return
 	}
 	var body struct {
@@ -242,7 +267,8 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"token": tok, "token_type": "Bearer", "expires_in": exp})
 }
 
-// cors adds minimal CORS headers only for configured origins ("*" allows any).
+// cors adds minimal CORS headers only for configured origins. "*" allows any
+// origin and answers with a literal "*"; otherwise the matching origin is echoed.
 func (s *Server) cors(w http.ResponseWriter, r *http.Request) {
 	origin := r.Header.Get("Origin")
 	if origin == "" || len(s.cfg.AllowedOrigins) == 0 {
@@ -263,9 +289,20 @@ func (s *Server) cors(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// clientKey is the peer address. Forwarded headers are deliberately ignored:
-// they are client-controlled unless a trusted edge rewrites them.
-func clientKey(r *http.Request) string {
+// clientKey identifies the caller for rate limiting. It is the peer address unless
+// TRUSTED_PROXY_HEADER names a header set by a trusted TLS front end; the header is
+// client-controlled otherwise, so it is opt-in. A multi-hop value uses its last
+// entry (the one appended by the trusted proxy); an unparsable value falls back to the peer.
+func (s *Server) clientKey(r *http.Request) string {
+	if h := s.cfg.TrustedProxyHeader; h != "" {
+		v := r.Header.Get(h)
+		if i := strings.LastIndex(v, ","); i >= 0 {
+			v = v[i+1:]
+		}
+		if ip := net.ParseIP(strings.TrimSpace(v)); ip != nil {
+			return ip.String()
+		}
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr

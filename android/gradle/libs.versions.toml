@@ -2,6 +2,7 @@
 agp = "8.7.3"
 kotlin = "2.0.21"
 coroutines = "1.9.0"
+securityCrypto = "1.1.0-alpha06"
 serialization = "1.7.3"
 okhttp = "4.12.0"
 junit = "4.13.2"
@@ -14,6 +15,7 @@ coil = "2.7.0"
 coreKtx = "1.15.0"
 
 [libraries]
+androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
