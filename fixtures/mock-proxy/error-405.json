@@ -1,0 +1,6 @@
+{
+  "type": "https://docs.streamology.live/problems/method_not_allowed",
+  "title": "Method Not Allowed",
+  "status": 405,
+  "code": "method_not_allowed"
+}

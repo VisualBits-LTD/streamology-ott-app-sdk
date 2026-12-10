@@ -1,0 +1,12 @@
+{
+  "data": {
+    "id": 14, "name": "demo-fountain", "title": "Fountain Cam", "type": "user", "is_managed": false,
+    "enabled": true, "on_demand": false, "region": "us-east", "location_id": null,
+    "latitude": null, "longitude": null, "tags": [3], "config_version": 7,
+    "urls": {
+      "hls": "https://media.example.com/demo-fountain/index.m3u8",
+      "hls_low_latency": "https://media.example.com/demo-fountain/index.ll.m3u8",
+      "dvr": null
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "appName": "Example TV",
+  "appId": "com.example.tv.roku",
+  "version": "0.1.0",
+  "proxy": { "baseUrl": "https://proxy.example.com", "timeoutSeconds": 15 },
+  "branding": {
+    "primaryColor": "#0B5FFF",
+    "accentColor": "#FFB400",
+    "backgroundColor": "#101418",
+    "logo": "assets/logo.png",
+    "splash": "assets/splash.png"
+  },
+  "features": { "liveStreams": true, "clips": true, "mediaFiles": true, "tagRails": true, "search": true },
+  "support": { "url": "https://example.com/support" },
+  "diagnostics": false
+}

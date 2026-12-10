@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "config": { "app_token": "TEST-APP-TOKEN", "viewer": "viewer" },
+  "cases": [
+    { "id": "login-ok", "request": { "method": "POST", "path": "/auth/login", "json": { "username": "viewer", "password": "TEST-PASSWORD" } }, "upstream": "none", "expect": { "status": 200, "body_fixture": "auth-login.json", "match": "keys" } },
+    { "id": "login-bad", "request": { "method": "POST", "path": "/auth/login", "json": { "username": "viewer", "password": "wrong" } }, "upstream": "none", "expect": { "status": 401, "problem_code": "unauthenticated" } },
+    { "id": "no-credential", "request": { "method": "GET", "path": "/clips" }, "upstream": "none", "expect": { "status": 401, "problem_code": "unauthenticated", "headers": { "WWW-Authenticate": "Bearer" } } },
+    { "id": "streams-list", "auth": "bearer", "request": { "method": "GET", "path": "/streams" }, "upstream": { "path": "/api/v2/streams", "attaches_app_token": true }, "expect": { "status": 200, "body_fixture": "streams-list.json" } },
+    { "id": "stream-detail", "auth": "bearer", "request": { "method": "GET", "path": "/streams/demo-fountain" }, "upstream": { "path": "/api/v2/streams/demo-fountain", "attaches_app_token": true }, "expect": { "status": 200, "body_fixture": "stream-detail.json" } },
+    { "id": "clips-tag-filter", "auth": "bearer", "request": { "method": "GET", "path": "/clips?tag=news&tag_match=all" }, "upstream": { "path": "/api/v2/clips", "query": "tag=news&tag_match=all", "attaches_app_token": true }, "expect": { "status": 200, "body_fixture": "clips-list-tag-news.json" } },
+    { "id": "clips-tags-array", "auth": "bearer", "request": { "method": "GET", "path": "/clips?tags[]=news&tags[]=sports&tag_match=any" }, "upstream": { "path": "/api/v2/clips", "query": "tags[]=news&tags[]=sports&tag_match=any", "attaches_app_token": true }, "expect": { "status": 200, "body_fixture": "clips-list.json" } },
+    { "id": "clip-detail", "auth": "bearer", "request": { "method": "GET", "path": "/clips/812" }, "upstream": { "path": "/api/v2/clips/812", "attaches_app_token": true }, "expect": { "status": 200, "body_fixture": "clip-detail.json" } },
+    { "id": "clip-media", "auth": "bearer", "request": { "method": "GET", "path": "/clips/812/media" }, "upstream": { "path": "/api/v2/clips/812/media", "attaches_app_token": true }, "expect": { "status": 200, "body_fixture": "clip-media.json" } },
+    { "id": "viewer-auth-not-forwarded", "auth": "bearer", "request": { "method": "GET", "path": "/clips", "headers": { "Cookie": "a=b" } }, "upstream": { "path": "/api/v2/clips", "drops_headers": ["Cookie"], "attaches_app_token": true }, "expect": { "status": 200 } },
+    { "id": "unknown-path", "auth": "bearer", "request": { "method": "GET", "path": "/users" }, "upstream": "none", "expect": { "status": 404, "body_fixture": "error-404.json" } },
+    { "id": "traversal", "auth": "bearer", "request": { "method": "GET", "path": "/clips/..%2Fusers" }, "upstream": "none", "expect": { "status": 404, "problem_code": "not_found" } },
+    { "id": "post-clips", "auth": "bearer", "request": { "method": "POST", "path": "/clips", "json": {} }, "upstream": "none", "expect": { "status": 405, "headers": { "Allow": "GET" }, "body_fixture": "error-405.json" } },
+    { "id": "delete-clip", "auth": "bearer", "request": { "method": "DELETE", "path": "/clips/812" }, "upstream": "none", "expect": { "status": 405, "headers": { "Allow": "GET" } } },
+    { "id": "upstream-5xx", "auth": "bearer", "stub": { "status": 502 }, "request": { "method": "GET", "path": "/streams" }, "upstream": { "path": "/api/v2/streams" }, "expect": { "status": 503, "problem_code": "service_unavailable" } },
+    { "id": "upstream-404-passthrough", "auth": "bearer", "stub": { "status": 404, "body_fixture": "error-404.json" }, "request": { "method": "GET", "path": "/clips/999" }, "upstream": { "path": "/api/v2/clips/999" }, "expect": { "status": 404, "problem_code": "not_found" } },
+    { "id": "token-never-leaks", "auth": "bearer", "request": { "method": "GET", "path": "/streams" }, "upstream": { "path": "/api/v2/streams" }, "expect": { "status": 200, "absent_everywhere": ["TEST-APP-TOKEN"] } }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/VisualBits-LTD/streamology-ott-app-sdk/app.config.schema.json",
+  "title": "Streamology OTT app config",
+  "description": "Single branding/config file mapped into each platform's native config. It permits NO secrets: never add tokens, passwords or keys.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["appName", "appId", "version", "proxy", "branding"],
+  "properties": {
+    "appName": { "type": "string", "minLength": 1, "maxLength": 50 },
+    "appId": {
+      "type": "string",
+      "description": "Reverse-DNS bundle/package id.",
+      "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9_]*)+$"
+    },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "proxy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseUrl"],
+      "properties": {
+        "baseUrl": {
+          "type": "string",
+          "description": "HTTPS URL of the SDK proxy (or Console API v2 root for development only).",
+          "pattern": "^https://[^\\s/?#]+(/[^\\s?#]*)?$"
+        },
+        "timeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 120, "default": 15 }
+      }
+    },
+    "branding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["primaryColor"],
+      "properties": {
+        "primaryColor": { "$ref": "#/$defs/hexColor" },
+        "accentColor": { "$ref": "#/$defs/hexColor" },
+        "backgroundColor": { "$ref": "#/$defs/hexColor" },
+        "logo": { "type": "string", "description": "Repo-relative path to the logo asset." },
+        "splash": { "type": "string", "description": "Repo-relative path to the splash asset." }
+      }
+    },
+    "features": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "liveStreams": { "type": "boolean", "default": true },
+        "clips": { "type": "boolean", "default": true },
+        "mediaFiles": { "type": "boolean", "default": true },
+        "tagRails": { "type": "boolean", "default": true },
+        "search": { "type": "boolean", "default": true }
+      }
+    },
+    "support": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": { "type": "string", "pattern": "^https://" }
+      }
+    },
+    "diagnostics": { "type": "boolean", "default": false }
+  },
+  "$defs": {
+    "hexColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+  }
+}

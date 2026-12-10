@@ -1,0 +1,6 @@
+---
+description: Streamology OTT App SDK agent instructions
+alwaysApply: true
+---
+
+Follow the repository root `AGENTS.md` (single source of agent instructions), then the nested `AGENTS.md` of the component you are changing.

@@ -1,0 +1,25 @@
+{
+  "data": [
+    {
+      "id": 14, "name": "demo-fountain", "title": "Fountain Cam", "type": "user", "is_managed": false,
+      "enabled": true, "on_demand": false, "region": "us-east", "location_id": null,
+      "latitude": null, "longitude": null, "tags": [3], "config_version": 7,
+      "urls": {
+        "hls": "https://media.example.com/demo-fountain/index.m3u8",
+        "hls_low_latency": "https://media.example.com/demo-fountain/index.ll.m3u8",
+        "dvr": null
+      }
+    },
+    {
+      "id": 15, "name": "demo-harbor", "title": "Harbor Cam", "type": "user", "is_managed": false,
+      "enabled": true, "on_demand": true, "region": "us-east", "location_id": 2,
+      "latitude": 41.49, "longitude": -81.69, "tags": [3, 9], "config_version": 2,
+      "urls": {
+        "hls": "https://media.example.com/demo-harbor/index.m3u8",
+        "hls_low_latency": null,
+        "dvr": "https://media.example.com/demo-harbor/index-dvr.m3u8"
+      }
+    }
+  ],
+  "meta": { "current_page": 1, "per_page": 25, "total": 2, "last_page": 1 }
+}

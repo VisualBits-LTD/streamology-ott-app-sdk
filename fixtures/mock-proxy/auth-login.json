@@ -1,0 +1,5 @@
+{
+  "token": "PLACEHOLDER-viewer-token",
+  "token_type": "Bearer",
+  "expires_in": 3600
+}

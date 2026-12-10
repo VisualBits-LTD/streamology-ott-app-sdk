@@ -1,0 +1,6 @@
+{
+  "type": "https://docs.streamology.live/problems/unauthenticated",
+  "title": "Unauthenticated",
+  "status": 401,
+  "code": "unauthenticated"
+}

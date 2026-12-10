@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "note": "Pinned tool versions are minimums verified by scripts/doctor. Values marked to-verify are open questions in docs/SPEC.md section 12.",
+  "common": {
+    "required": [
+      { "tool": "git", "min": "2.30" },
+      { "tool": "make", "min": "3.81" },
+      { "tool": "python3", "min": "3.9" }
+    ]
+  },
+  "platforms": {
+    "roku": {
+      "os": ["linux", "macos", "windows"],
+      "tools": [{ "tool": "node", "min": "18" }, { "tool": "brighterscript", "min": "0.65", "install": "npm" }],
+      "device": "Roku device with developer mode enabled (sideload; one dev app at a time)"
+    },
+    "android": {
+      "os": ["linux", "macos", "windows"],
+      "tools": [{ "tool": "java", "min": "17" }, { "tool": "gradle", "min": "8.5", "note": "wrapper preferred" }],
+      "device": "Android phone/tablet or emulator (real device for hardware decode checks)"
+    },
+    "androidtv-firetv": {
+      "os": ["linux", "macos", "windows"],
+      "tools": [{ "tool": "java", "min": "17" }, { "tool": "gradle", "min": "8.5", "note": "wrapper preferred" }],
+      "device": "Android TV or Android-based Fire OS device. Confirm generation first: Vega OS (React Native) is NOT covered."
+    },
+    "tvos": {
+      "os": ["macos"],
+      "tools": [{ "tool": "xcodebuild", "min": "16.0" }, { "tool": "swift", "min": "6.0" }],
+      "device": "Apple TV (simulator has limits for focus/decode)"
+    },
+    "ios": {
+      "os": ["macos"],
+      "tools": [{ "tool": "xcodebuild", "min": "16.0" }, { "tool": "swift", "min": "6.0" }],
+      "device": "iPhone/iPad (simulator has limits for decode and PiP)"
+    },
+    "proxy/cloudflare-worker": {
+      "os": ["linux", "macos", "windows"],
+      "tools": [{ "tool": "node", "min": "20" }, { "tool": "wrangler", "min": "3", "install": "npm" }],
+      "device": null
+    },
+    "proxy/selfhosted-go": {
+      "os": ["linux", "macos", "windows"],
+      "tools": [{ "tool": "go", "min": "1.22" }, { "tool": "docker", "min": "24", "optional": true }],
+      "device": null
+    }
+  }
+}

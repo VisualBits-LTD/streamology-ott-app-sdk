@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Read-only environment check. Emits one JSON object per line:
+{"check": ..., "status": "pass|warn|block", "detail": ..., "fix": ...}
+Never reads or prints credentials. Usage: scripts/doctor [platform ...]  (default: all)"""
+import json
+import os
+import platform as plat
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FIXES = {
+    "git": "Install git from https://git-scm.com",
+    "make": "Install make (Xcode CLT on macOS, build-essential on Debian/Ubuntu)",
+    "python3": "Install Python 3.9 or newer",
+    "node": "Install Node.js (https://nodejs.org)",
+    "java": "Install a JDK 17 (e.g. Temurin)",
+    "gradle": "Use the Gradle wrapper in the component, or install Gradle",
+    "go": "Install Go from https://go.dev/dl",
+    "docker": "Install Docker if you plan to self-host in a container",
+    "xcodebuild": "Install Xcode from the Mac App Store (macOS only)",
+    "swift": "Installed with Xcode",
+    "brighterscript": "npm install -g brighterscript",
+    "wrangler": "npm install -g wrangler",
+}
+VERSION_ARGS = {"java": ["-version"], "go": ["version"], "xcodebuild": ["-version"]}
+
+
+def emit(check, status, detail, fix=None):
+    print(json.dumps({"check": check, "status": status, "detail": detail, "fix": fix}))
+
+
+def parse(v):
+    return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
+
+
+def version_of(tool):
+    try:
+        out = subprocess.run([tool] + VERSION_ARGS.get(tool, ["--version"]), capture_output=True, text=True, timeout=15)
+        m = re.search(r"\d+(?:\.\d+)+", out.stdout + out.stderr)
+        return m.group(0) if m else None
+    except Exception:
+        return None
+
+
+def check_tool(spec, scope, optional=False):
+    tool, minimum = spec["tool"], spec["min"]
+    name = f"{scope}:{tool}"
+    if shutil.which(tool) is None:
+        emit(name, "warn" if optional or spec.get("optional") else "block", "not installed", FIXES.get(tool))
+        return
+    found = version_of(tool)
+    if found is None:
+        emit(name, "warn", "installed, version not detected", None)
+    elif parse(found) < parse(minimum):
+        emit(name, "warn", f"found {found}, need >= {minimum}", FIXES.get(tool))
+    else:
+        emit(name, "pass", f"{found} >= {minimum}")
+
+
+def main():
+    with open(os.path.join(ROOT, "setup.manifest.json")) as f:
+        manifest = json.load(f)
+    wanted = sys.argv[1:] or list(manifest["platforms"])
+    system = {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}.get(plat.system(), plat.system().lower())
+    for spec in manifest["common"]["required"]:
+        check_tool(spec, "common")
+    for name in wanted:
+        entry = manifest["platforms"].get(name)
+        if entry is None:
+            emit(f"platform:{name}", "block", "unknown platform", "See setup.manifest.json for valid names")
+            continue
+        if system not in entry["os"]:
+            emit(f"{name}:os", "block", f"requires {'/'.join(entry['os'])}, this is {system}", "Use a supported host or CI")
+            continue
+        for spec in entry["tools"]:
+            check_tool(spec, name)
+        if entry.get("device"):
+            emit(f"{name}:device", "warn", "device checks cannot be automated: " + entry["device"], "Run the platform device checklist and report passed/failed/blocked")
+
+
+if __name__ == "__main__":
+    main()

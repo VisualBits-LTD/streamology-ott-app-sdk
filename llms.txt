@@ -1,0 +1,30 @@
+# Streamology OTT App SDK
+
+> Apache-2.0 native OTT app templates (Roku, Apple TV, iOS, Android, Fire TV) and proxies for the Streamology Console API v2.
+
+## Start here
+- [AGENTS.md](AGENTS.md): invariants and workflow
+- [SETUP.md](SETUP.md): checklist and starter prompt
+- [setup.manifest.json](setup.manifest.json): pinned tools per platform
+
+## Contract and data
+- [contract/openapi.yaml](contract/openapi.yaml): curated v2 subset (proposed for publication by Console)
+- [fixtures/mock-proxy/](fixtures/mock-proxy/): shared JSON responses
+- [app.config.schema.json](app.config.schema.json) and [examples/config/](examples/config/)
+
+## Proxy
+- [proxy/CONTRACT.md](proxy/CONTRACT.md)
+- [proxy/conformance/SPEC.md](proxy/conformance/SPEC.md)
+
+## Platforms
+- [roku/AGENTS.md](roku/AGENTS.md), [android/AGENTS.md](android/AGENTS.md), [androidtv-firetv/AGENTS.md](androidtv-firetv/AGENTS.md), [tvos/AGENTS.md](tvos/AGENTS.md), [ios/AGENTS.md](ios/AGENTS.md)
+- [proxy/cloudflare-worker/AGENTS.md](proxy/cloudflare-worker/AGENTS.md), [proxy/selfhosted-go/AGENTS.md](proxy/selfhosted-go/AGENTS.md)
+
+## Design
+- [docs/SPEC.md](docs/SPEC.md), [docs/CONCEPTS.md](docs/CONCEPTS.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+
+## Known mistakes
+- Embedding the Console token in an app or config.
+- Calling API v1 routes or non-GET methods.
+- Editing `generated/` by hand.
+- Claiming a Roku or device test passed without running it.

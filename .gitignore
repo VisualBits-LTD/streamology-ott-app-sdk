@@ -1,0 +1,29 @@
+# Dependencies and build output
+node_modules/
+build/
+dist/
+.gradle/
+.build/
+DerivedData/
+*.xcuserstate
+*.class
+.wrangler/
+__pycache__/
+
+# Secrets and local config: never commit
+.env
+.env.*
+.dev.vars
+*.pem
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+app.config.json
+local.properties
+signing.properties
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store

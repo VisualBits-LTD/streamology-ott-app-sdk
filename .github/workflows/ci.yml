@@ -1,0 +1,60 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Same make targets as agents use. Components without a Makefile report "blocked" until they land.
+# Per-platform path filtering is added as each component is implemented.
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install jsonschema pyyaml
+      - run: make validate
+      - run: python3 scripts/doctor proxy/selfhosted-go
+
+  proxies-android-ubuntu:
+    runs-on: ubuntu-latest
+    needs: foundation
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [proxy/cloudflare-worker, proxy/selfhosted-go, android, androidtv-firetv]
+    steps:
+      - uses: actions/checkout@v4
+      - run: make bootstrap COMPONENT=${{ matrix.component }}
+      - run: make test COMPONENT=${{ matrix.component }}
+      - run: make build COMPONENT=${{ matrix.component }}
+      - run: make smoke COMPONENT=${{ matrix.component }}
+
+  apple-macos:
+    runs-on: macos-latest
+    needs: foundation
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [ios, tvos]
+    steps:
+      - uses: actions/checkout@v4
+      - run: make bootstrap COMPONENT=${{ matrix.component }}
+      - run: make test COMPONENT=${{ matrix.component }}
+      - run: make build COMPONENT=${{ matrix.component }}
+      - run: make smoke COMPONENT=${{ matrix.component }}
+
+  # Roku device tests are manual and reported "blocked" in CI.
+  roku:
+    runs-on: ubuntu-latest
+    needs: foundation
+    steps:
+      - uses: actions/checkout@v4
+      - run: make validate COMPONENT=roku
+      - run: make build COMPONENT=roku
