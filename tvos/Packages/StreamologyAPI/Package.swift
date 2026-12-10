@@ -9,8 +9,8 @@ let package = Package(
     platforms: [.tvOS(.v17), .iOS(.v17), .macOS(.v14)],
     products: [.library(name: "StreamologyAPI", targets: ["StreamologyAPI"])],
     dependencies: [
-        .package(url: "https://github.com/apple/swift-openapi-generator", exact: "1.6.0"),
-        .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.7.0"),
+        .package(url: "https://github.com/apple/swift-openapi-generator", exact: "1.10.3"),
+        .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.8.3"),
         .package(url: "https://github.com/apple/swift-openapi-urlsession", exact: "1.0.2"),
         .package(url: "https://github.com/apple/swift-http-types", from: "1.3.0"),
     ],

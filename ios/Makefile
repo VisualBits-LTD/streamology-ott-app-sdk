@@ -1,7 +1,9 @@
 .PHONY: bootstrap validate test build smoke codegen config
 # Stable targets, invoked from the repo root as `make <target> COMPONENT=ios`.
 # Xcode work needs macOS; elsewhere those targets print a `blocked` result and exit 0 (never a false pass).
-SIM_DEST ?= platform=iOS Simulator,name=iPhone 16
+# First available iPhone simulator (runner images ship different models); override with SIM_DEST.
+SIM_IPHONE := $(shell xcrun simctl list devices available 2>/dev/null | sed -n 's/^ *\(iPhone [0-9][0-9]*\) (.*/\1/p' | head -1)
+SIM_DEST ?= platform=iOS Simulator,name=$(or $(SIM_IPHONE),iPhone 16)
 DERIVED := build
 UNAME := $(shell uname -s)
 
