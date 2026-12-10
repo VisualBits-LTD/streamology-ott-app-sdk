@@ -1,0 +1,27 @@
+' Type guards. type() is unreliable for values read out of AAs/fields ("String" vs "roString"),
+' so test for interfaces instead. All are safe on invalid.
+function OttIsString(v as dynamic) as boolean
+    if v = invalid then return false
+    return GetInterface(v, "ifString") <> invalid
+end function
+
+function OttIsNumber(v as dynamic) as boolean
+    if v = invalid then return false
+    if GetInterface(v, "ifBoolean") <> invalid then return false
+    if GetInterface(v, "ifInt") <> invalid then return true
+    if GetInterface(v, "ifFloat") <> invalid then return true
+    return false
+end function
+
+function OttIsBool(v as dynamic) as boolean
+    if v = invalid then return false
+    return GetInterface(v, "ifBoolean") <> invalid
+end function
+
+function OttIsAA(v as dynamic) as boolean
+    return type(v) = "roAssociativeArray"
+end function
+
+function OttIsArray(v as dynamic) as boolean
+    return type(v) = "roArray"
+end function

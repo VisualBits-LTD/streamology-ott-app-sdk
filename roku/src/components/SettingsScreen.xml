@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="SettingsScreen" extends="Group">
+    <interface>
+        <field id="signOut" type="boolean" alwaysNotify="true" />
+        <field id="back" type="boolean" alwaysNotify="true" />
+        <function name="focusIn" />
+    </interface>
+    <script type="text/brightscript" uri="SettingsScreen.bs" />
+    <children>
+        <Label id="title" translation="120,80" width="1680" height="60" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" text="Settings" />
+        <Label id="info" translation="120,180" width="1680" height="400" wrap="true" lineSpacing="12" font="font:MediumSystemFont" color="0xCCCCCCFF" />
+        <ButtonGroup id="buttons" translation="120,640" />
+    </children>
+</component>

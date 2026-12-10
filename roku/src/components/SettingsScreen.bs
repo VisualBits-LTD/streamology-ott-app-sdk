@@ -1,0 +1,35 @@
+import "pkg:/source/auth/Session.bs"
+
+sub init()
+    m.buttons = m.top.findNode("buttons")
+    m.buttons.buttons = ["Sign out", "Back"]
+    m.buttons.observeField("buttonSelected", "onButton")
+end sub
+
+sub focusIn()
+    cfg = m.global.config
+    lines = [cfg.appName + " " + cfg.version]
+    user = SessionUsername()
+    if user <> "" then lines.Push("Signed in as " + user)
+    if cfg.supportUrl <> "" then lines.Push("Support: " + cfg.supportUrl)
+    ' Server details are shown only when the build enables diagnostics.
+    if cfg.diagnostics then lines.Push("Server: " + cfg.baseUrl)
+    m.top.findNode("info").text = lines.Join(chr(10))
+    m.buttons.setFocus(true)
+end sub
+
+sub onButton()
+    if m.buttons.buttonSelected = 0 then
+        m.top.signOut = true
+    else
+        m.top.back = true
+    end if
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if press and key = "back" then
+        m.top.back = true
+        return true
+    end if
+    return false
+end function

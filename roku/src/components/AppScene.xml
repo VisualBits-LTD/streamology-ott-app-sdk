@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="AppScene" extends="Scene">
+    <interface>
+        <!-- Deep link / roInput: "stream:<name>" or "clip:<id>". -->
+        <field id="launchContent" type="string" onChange="onLaunchContent" />
+    </interface>
+    <script type="text/brightscript" uri="AppScene.bs" />
+    <children>
+        <Rectangle id="bg" color="0x101418FF" width="1920" height="1080" />
+        <LoginScreen id="login" visible="false" />
+        <HomeScreen id="home" visible="false" />
+        <DetailScreen id="detail" visible="false" />
+        <SearchScreen id="search" visible="false" />
+        <SettingsScreen id="settings" visible="false" />
+        <PlayerScreen id="player" visible="false" />
+        <ErrorView id="errorView" visible="false" />
+    </children>
+</component>

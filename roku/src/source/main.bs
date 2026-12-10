@@ -1,0 +1,40 @@
+import "pkg:/source/config/AppConfig.bs"
+
+sub Main(args as object)
+    screen = CreateObject("roSGScreen")
+    port = CreateObject("roMessagePort")
+    screen.setMessagePort(port)
+
+    ' Config is loaded once and shared through the global node before any component starts.
+    cfg = LoadAppConfig()
+    g = screen.getGlobalNode()
+    if cfg.ok then
+        g.addFields({ config: cfg.config, configError: "" })
+    else
+        g.addFields({ configError: cfg.message, config: {
+            appName: "App", version: "0", baseUrl: "", supportUrl: "", diagnostics: false
+            colors: { primary: "0x0B5FFFFF", accent: "0xFFB400FF", background: "0x101418FF" }
+            features: { liveStreams: false, clips: false, mediaFiles: false, tagRails: false, search: false }
+        } })
+    end if
+
+    scene = screen.CreateScene("AppScene")
+    screen.show()
+
+    ' Deep link: contentId is "stream:<name>" or "clip:<id>" (mediaType is ignored).
+    if args <> invalid and args.contentId <> invalid then scene.launchContent = args.contentId
+
+    ' roInput delivers deep links while the channel is already running.
+    input = CreateObject("roInput")
+    input.setMessagePort(port)
+
+    while true
+        msg = wait(0, port)
+        if type(msg) = "roSGScreenEvent" then
+            if msg.isScreenClosed() then return
+        else if type(msg) = "roInputEvent" then
+            info = msg.getInfo()
+            if info <> invalid and info.contentId <> invalid then scene.launchContent = info.contentId
+        end if
+    end while
+end sub

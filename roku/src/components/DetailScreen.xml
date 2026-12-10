@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="DetailScreen" extends="Group">
+    <interface>
+        <!-- "stream:<name>" | "clip:<id>"; setting it loads the detail. -->
+        <field id="itemId" type="string" onChange="onItem" />
+        <!-- { kind: "stream"|"clip", id, title, url } to play. -->
+        <field id="play" type="assocarray" alwaysNotify="true" />
+        <field id="back" type="boolean" alwaysNotify="true" />
+        <field id="error" type="assocarray" alwaysNotify="true" />
+        <function name="focusIn" />
+        <function name="reload" />
+    </interface>
+    <script type="text/brightscript" uri="DetailScreen.bs" />
+    <children>
+        <Label id="title" translation="120,120" width="1680" height="80" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
+        <Label id="meta" translation="120,210" width="1680" height="48" font="font:MediumSystemFont" color="0xFFB400FF" />
+        <Label id="description" translation="120,280" width="1400" height="300" wrap="true" font="font:MediumSystemFont" color="0xCCCCCCFF" />
+        <Label id="tags" translation="120,600" width="1680" height="40" font="font:SmallSystemFont" color="0x999999FF" />
+        <ButtonGroup id="buttons" translation="120,700" />
+    </children>
+</component>

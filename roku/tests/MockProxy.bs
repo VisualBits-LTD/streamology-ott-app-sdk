@@ -1,0 +1,70 @@
+import "pkg:/source/api/ApiClient.bs"
+
+' Test double for the proxy: an injectable transport that answers from fixtures/mock-proxy/
+' (copied into pkg:/source/tests/fixtures by the test build). Mutable state lives in the
+' global AA because the client invokes transports as plain functions.
+'
+' Routing table keys are "METHOD /path?query" relative to the base URL; anything unrouted is 404.
+' Protected routes enforce the same rule as the real proxy: a valid bearer token or 401.
+
+function MockBaseUrl() as string
+    return "https://proxy.example.com"
+end function
+
+function MockViewerToken() as string
+    return "PLACEHOLDER-viewer-token"
+end function
+
+function Fixture(name as string) as string
+    return ReadAsciiFile("pkg:/source/tests/fixtures/" + name)
+end function
+
+sub MockReset(routes as object)
+    ga = GetGlobalAA()
+    ga.mockRoutes = routes
+    ga.mockCalls = []
+    ga.mockToken = ""
+end sub
+
+function MockCalls() as object
+    return GetGlobalAA().mockCalls
+end function
+
+' Token provider handed to the client under test.
+function MockTokenProvider() as string
+    return GetGlobalAA().mockToken
+end function
+
+sub MockSetToken(token as string)
+    GetGlobalAA().mockToken = token
+end sub
+
+function MockTransport(req as object) as object
+    ga = GetGlobalAA()
+    ga.mockCalls.Push(req)
+    path = Mid(req.url, Len(MockBaseUrl()) + 1)
+    key = req.method + " " + path
+    route = ga.mockRoutes[key]
+    if route = invalid then return Respond(404, "error-404.json")
+
+    if path <> "/auth/login" then
+        auth = req.headers["Authorization"]
+        if auth <> "Bearer " + MockViewerToken() then return Respond(401, "error-401.json")
+    end if
+    if type(route) = "Function" or type(route) = "roFunction" then return route(req)
+    return route
+end function
+
+function Respond(status as integer, fixtureName as string) as object
+    return { status: status, headers: { "content-type": "application/json", "etag": "W/""fixture""" }, body: Fixture(fixtureName) }
+end function
+
+function NewTestClient() as object
+    return new ApiClient({
+        baseUrl: MockBaseUrl() + "/"
+        tokenProvider: MockTokenProvider
+        transport: MockTransport
+        maxRetries: 2
+        retryDelayMs: 0
+    })
+end function

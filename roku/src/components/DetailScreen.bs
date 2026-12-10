@@ -1,0 +1,96 @@
+import "pkg:/source/ui/Tasks.bs"
+import "pkg:/source/domain/Rails.bs"
+
+sub init()
+    m.buttons = m.top.findNode("buttons")
+    m.buttons.observeField("buttonSelected", "onButton")
+    m.detail = invalid
+end sub
+
+sub focusIn()
+    m.buttons.setFocus(true)
+end sub
+
+sub onItem()
+    reload()
+end sub
+
+sub reload()
+    id = m.top.itemId
+    m.detail = invalid
+    m.buttons.buttons = ["Back"]
+    m.top.findNode("title").text = "Loading…"
+    m.top.findNode("meta").text = ""
+    m.top.findNode("description").text = ""
+    m.top.findNode("tags").text = ""
+    if Left(id, 7) = "stream:" then
+        m.task = RunApi({ op: "getStream", name: Mid(id, 8) }, "onDetail")
+    else if Left(id, 5) = "clip:" then
+        m.task = RunApi({ op: "getClip", id: Mid(id, 6) }, "onDetail")
+    end if
+end sub
+
+sub onDetail()
+    r = m.task.result
+    if not r.ok then
+        m.top.error = r.error
+        return
+    end if
+    if r.op = "getStream" then
+        s = r.stream
+        m.top.findNode("title").text = s.title
+        m.top.findNode("tags").text = tagText(s.tags)
+        if r.offline then
+            m.top.findNode("meta").text = "Offline"
+            m.buttons.buttons = ["Back"]
+            m.detail = invalid
+        else
+            m.top.findNode("meta").text = "Live"
+            m.buttons.buttons = ["Watch live", "Back"]
+            m.detail = { kind: "stream", id: s.name, title: s.title, url: s.urls.hls }
+        end if
+    else
+        c = r.clip
+        m.top.findNode("title").text = c.name
+        m.top.findNode("meta").text = FormatDuration(c.duration)
+        desc = ""
+        if c.description <> invalid then desc = c.description
+        m.top.findNode("description").text = desc
+        m.top.findNode("tags").text = tagText(c.tags)
+        if c.status = "completed" then
+            m.buttons.buttons = ["Play", "Back"]
+            m.detail = { kind: "clip", id: c.id.ToStr(), title: c.name, url: "" }
+        else
+            m.top.findNode("meta").text = "Not available yet (" + c.status + ")"
+            m.buttons.buttons = ["Back"]
+            m.detail = invalid
+        end if
+    end if
+    m.buttons.setFocus(true)
+end sub
+
+function tagText(ids as object) as string
+    if ids.Count() = 0 then return ""
+    parts = []
+    for each t in ids
+        parts.Push(t.ToStr())
+    end for
+    return "Tags: " + parts.Join(", ")
+end function
+
+sub onButton()
+    label = m.buttons.buttons[m.buttons.buttonSelected]
+    if label = "Back" then
+        m.top.back = true
+    else if m.detail <> invalid then
+        m.top.play = m.detail
+    end if
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if press and key = "back" then
+        m.top.back = true
+        return true
+    end if
+    return false
+end function

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="LoginScreen" extends="Group">
+    <interface>
+        <field id="signedIn" type="boolean" alwaysNotify="true" />
+        <field id="error" type="assocarray" alwaysNotify="true" />
+        <function name="focusIn" />
+    </interface>
+    <script type="text/brightscript" uri="LoginScreen.bs" />
+    <children>
+        <Poster id="logo" uri="pkg:/images/logo.png" translation="160,120" width="320" height="80" loadDisplayMode="scaleToFit" />
+        <Label id="title" translation="160,230" width="1400" height="80" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
+        <Label id="message" translation="160,320" width="1400" height="50" font="font:MediumSystemFont" color="0xFFB400FF" />
+        <ButtonGroup id="buttons" translation="160,420" />
+    </children>
+</component>

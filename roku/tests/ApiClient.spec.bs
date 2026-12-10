@@ -1,0 +1,210 @@
+import "pkg:/source/api/ApiClient.bs"
+import "pkg:/source/api/ApiSchema.bs"
+import "pkg:/source/config/AppConfig.bs"
+import "pkg:/source/tests/MockProxy.bs"
+
+' Integration tests: the hand-written client against fixtures/mock-proxy/ through an injected
+' transport. They check the client talks the contract correctly (paths, query encoding, auth,
+' parsing, error model); they do not exercise any UI.
+'
+' To extend for your own app: add a route to MockReset, call the client, assert on the result
+' and on MockCalls(). Use only fixtures derived from contract/openapi.yaml.
+namespace tests
+    @suite("ApiClient against mock proxy")
+    class ApiClientSpec extends rooibos.BaseTestSuite
+
+        protected override function beforeEach()
+            MockReset({})
+        end function
+
+        @describe("config")
+
+        @it("loads branding and proxy from the example Roku config")
+        function _()
+            r = ParseAppConfig(Fixture("roku.app.config.json"))
+            m.assertTrue(r.ok)
+            m.assertEqual(r.config.baseUrl, "https://proxy.example.com")
+            m.assertEqual(r.config.colors.primary, "0x0B5FFFFF")
+            m.assertEqual(r.config.timeoutSeconds, 15)
+            m.assertTrue(r.config.features.tagRails)
+        end function
+
+        @it("rejects a non-https proxy baseUrl")
+        function _()
+            r = ParseAppConfig("{""appName"":""x"",""version"":""0.1.0"",""proxy"":{""baseUrl"":""http://proxy.example.com""},""branding"":{""primaryColor"":""#0B5FFF""}}")
+            m.assertFalse(r.ok)
+        end function
+
+        @describe("auth")
+
+        @it("logs in via POST /auth/login and the token authorizes later calls")
+        function _()
+            MockReset({
+                "POST /auth/login": function(req)
+                    creds = ParseJson(req.body)
+                    if creds.username = "viewer" and creds.password = "correct" then return Respond(200, "auth-login.json")
+                    return Respond(401, "error-401.json")
+                end function
+                "GET /streams": Respond(200, "streams-list.json")
+            })
+            client = NewTestClient()
+            login = client.login("viewer", "correct")
+            m.assertTrue(login.ok)
+            m.assertEqual(login.data.token, MockViewerToken())
+            m.assertEqual(login.data.token_type, "Bearer")
+            m.assertEqual(MockCalls()[0].method, "POST")
+            m.assertInvalid(MockCalls()[0].headers["Authorization"])
+
+            MockSetToken(login.data.token)
+            r = client.listStreams()
+            m.assertTrue(r.ok)
+            m.assertEqual(MockCalls()[1].headers["Authorization"], "Bearer " + MockViewerToken())
+            m.assertEqual(r.data.data.Count(), 2)
+        end function
+
+        @it("maps a rejected login to ApiError unauthenticated and does not retry")
+        function _()
+            MockReset({ "POST /auth/login": Respond(401, "error-401.json") })
+            r = NewTestClient().login("viewer", "wrong")
+            m.assertFalse(r.ok)
+            m.assertEqual(r.error.kind, "ApiError")
+            m.assertEqual(r.error.status, 401)
+            m.assertEqual(r.error.code, "unauthenticated")
+            m.assertEqual(MockCalls().Count(), 1)
+        end function
+
+        @it("fails locally without a token and never calls a protected route")
+        function _()
+            MockReset({ "GET /streams": Respond(200, "streams-list.json") })
+            r = NewTestClient().listStreams()
+            m.assertFalse(r.ok)
+            m.assertEqual(r.error.code, "unauthenticated")
+            m.assertEqual(MockCalls().Count(), 0)
+        end function
+
+        @describe("reads")
+
+        @it("lists clips filtered by tag")
+        function _()
+            MockReset({ "GET /clips?tag=news": Respond(200, "clips-list-tag-news.json") })
+            MockSetToken(MockViewerToken())
+            r = NewTestClient().listClips({ tag: "news" })
+            m.assertTrue(r.ok)
+            m.assertEqual(r.data.data.Count(), 1)
+            m.assertEqual(r.data.data[0].id, 812)
+            m.assertEqual(r.data.meta.total, 1)
+        end function
+
+        @it("encodes tags[] and tag_match and keeps parameter order")
+        function _()
+            MockReset({ "GET /clips?page=2&results=25&tags%5B%5D=3&tags%5B%5D=9&tag_match=any&include=media": Respond(200, "clips-list.json") })
+            MockSetToken(MockViewerToken())
+            r = NewTestClient().listClips({ page: 2, results: 25, tags: ["3", "9"], tagMatch: "any", include: "media" })
+            m.assertTrue(r.ok)
+            m.assertEqual(r.data.data.Count(), 2)
+        end function
+
+        @it("parses stream detail playback URLs including nulls")
+        function _()
+            MockReset({ "GET /streams/demo-fountain": Respond(200, "stream-detail.json") })
+            MockSetToken(MockViewerToken())
+            r = NewTestClient().getStream("demo-fountain")
+            m.assertTrue(r.ok)
+            m.assertEqual(r.data.data.urls.hls, "https://media.example.com/demo-fountain/index.m3u8")
+            m.assertInvalid(r.data.data.urls.dvr)
+        end function
+
+        @it("gets clip detail and signed media")
+        function _()
+            MockReset({
+                "GET /clips/812": Respond(200, "clip-detail.json")
+                "GET /clips/812/media": Respond(200, "clip-media.json")
+            })
+            MockSetToken(MockViewerToken())
+            client = NewTestClient()
+            clip = client.getClip(812)
+            m.assertTrue(clip.ok)
+            m.assertEqual(clip.data.data.status, "completed")
+            media = client.getClipMedia("812")
+            m.assertTrue(media.ok)
+            m.assertTrue(Right(media.data.data.video, 5) <> "" and Instr(1, media.data.data.video, ".m3u8") > 0)
+            m.assertNotInvalid(media.data.data.expires_at)
+        end function
+
+        @describe("errors")
+
+        @it("maps 404 and 405 problem documents to stable ApiError codes")
+        function _()
+            MockReset({
+                "GET /streams/missing": Respond(404, "error-404.json")
+                "GET /clips/1": Respond(405, "error-405.json")
+            })
+            MockSetToken(MockViewerToken())
+            client = NewTestClient()
+            a = client.getStream("missing")
+            m.assertEqual(a.error.kind, "ApiError")
+            m.assertEqual(a.error.code, "not_found")
+            b = client.getClip(1)
+            m.assertEqual(b.error.code, "method_not_allowed")
+        end function
+
+        @it("retries 503 then reports service_unavailable")
+        function _()
+            MockReset({ "GET /streams": { status: 503, headers: {}, body: "" } })
+            MockSetToken(MockViewerToken())
+            r = NewTestClient().listStreams()
+            m.assertEqual(r.error.kind, "ApiError")
+            m.assertEqual(r.error.code, "service_unavailable")
+            m.assertEqual(MockCalls().Count(), 3)
+        end function
+
+        @it("reports NetworkError after retrying a transport failure")
+        function _()
+            MockReset({ "GET /streams": { networkError: "timeout" } })
+            MockSetToken(MockViewerToken())
+            r = NewTestClient().listStreams()
+            m.assertEqual(r.error.kind, "NetworkError")
+            m.assertEqual(MockCalls().Count(), 3)
+        end function
+
+        @it("reports ResponseValidationError for a malformed or non-conforming 200")
+        function _()
+            MockReset({
+                "GET /streams": { status: 200, headers: {}, body: "<html>not json</html>" }
+                "GET /clips": { status: 200, headers: {}, body: "{""data"":[{""id"":1}],""meta"":{""current_page"":1,""per_page"":25,""total"":1,""last_page"":1}}" }
+            })
+            MockSetToken(MockViewerToken())
+            client = NewTestClient()
+            m.assertEqual(client.listStreams().error.kind, "ResponseValidationError")
+            m.assertEqual(client.listClips().error.kind, "ResponseValidationError")
+        end function
+
+        @it("rejects unsafe path parameters before any request")
+        function _()
+            MockSetToken(MockViewerToken())
+            client = NewTestClient()
+            m.assertEqual(client.getStream("../admin").error.kind, "InvalidArgument")
+            m.assertEqual(client.getClip("1/media").error.kind, "InvalidArgument")
+            m.assertEqual(MockCalls().Count(), 0)
+        end function
+
+        @describe("contract")
+
+        @it("keeps routes and required fields in sync with contract/openapi.yaml")
+        function _()
+            spec = Fixture("openapi.yaml")
+            m.assertTrue(Len(spec) > 0)
+            for each route in ApiSchema().routes
+                if route <> "/auth/login" then m.assertTrue(Instr(1, spec, chr(10) + "  " + route + ":") > 0, "route " + route)
+            end for
+            for each schemaName in ApiSchema().required
+                for each field in ApiSchema().required[schemaName]
+                    m.assertTrue(Instr(1, spec, field + ":") > 0, schemaName + "." + field)
+                end for
+            end for
+            for each code in ApiSchema().problemCodes
+                m.assertTrue(Instr(1, spec, code) > 0, code)
+            end for
+        end function
+    end class
+end namespace

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="SearchScreen" extends="Group">
+    <interface>
+        <field id="selected" type="string" alwaysNotify="true" />
+        <field id="back" type="boolean" alwaysNotify="true" />
+        <field id="error" type="assocarray" alwaysNotify="true" />
+        <function name="focusIn" />
+        <function name="reload" />
+    </interface>
+    <script type="text/brightscript" uri="SearchScreen.bs" />
+    <children>
+        <Label id="title" translation="120,80" width="1680" height="60" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" text="Search" />
+        <Label id="status" translation="120,160" width="1680" height="50" font="font:MediumSystemFont" color="0xCCCCCCFF" />
+        <LabelList id="results" translation="120,230" itemSize="[1680,60]" numRows="10" />
+    </children>
+</component>

@@ -1,0 +1,65 @@
+import "pkg:/source/ui/Tasks.bs"
+
+sub init()
+    m.rails = m.top.findNode("rails")
+    m.status = m.top.findNode("status")
+    m.top.findNode("appName").text = m.global.config.appName
+    m.rails.observeField("rowItemSelected", "onSelected")
+end sub
+
+sub focusIn()
+    if m.rails.visible then m.rails.setFocus(true)
+end sub
+
+sub reload()
+    m.rails.visible = false
+    m.status.visible = true
+    m.status.text = "Loading…"
+    m.task = RunApi({ op: "home" }, "onHome")
+end sub
+
+sub onHome()
+    r = m.task.result
+    if not r.ok then
+        m.top.error = r.error
+        return
+    end if
+
+    root = CreateObject("roSGNode", "ContentNode")
+    menu = root.createChild("ContentNode")
+    menu.title = "Menu"
+    if m.global.config.features.search then addItem(menu, "menu:search", "Search", "")
+    addItem(menu, "menu:settings", "Settings", "")
+    for each rail in r.rails
+        row = root.createChild("ContentNode")
+        row.title = rail.title
+        for each it in rail.items
+            addItem(row, it.id, it.title, it.selter)
+        end for
+    end for
+    m.rails.content = root
+    m.rails.visible = true
+    m.rails.setFocus(true)
+    m.status.visible = (r.rails.Count() = 0)
+    if r.rails.Count() = 0 then m.status.text = "Nothing to watch yet."
+    m.top.loaded = true
+end sub
+
+sub addItem(row as object, id as string, title as string, selter as string)
+    n = row.createChild("ContentNode")
+    n.id = id
+    n.title = title
+    n.hdPosterUrl = selter
+end sub
+
+sub onSelected()
+    sel = m.rails.rowItemSelected
+    id = m.rails.content.getChild(sel[0]).getChild(sel[1]).id
+    if id = "menu:search" then
+        m.top.navigate = "search"
+    else if id = "menu:settings" then
+        m.top.navigate = "settings"
+    else
+        m.top.selected = id
+    end if
+end sub

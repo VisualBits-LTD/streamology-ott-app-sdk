@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="ApiTask" extends="Task">
+    <interface>
+        <!-- { op: "login"|"home"|"search"|"getStream"|"getClip"|"getClipMedia", ...params } -->
+        <field id="request" type="assocarray" />
+        <!-- { ok: true, ...data } or { ok: false, error: {kind, ...} } -->
+        <field id="result" type="assocarray" />
+    </interface>
+    <script type="text/brightscript" uri="ApiTask.bs" />
+</component>

@@ -1,0 +1,32 @@
+' Viewer session persisted in the Roku registry (spec §9: viewer credentials live in the registry).
+' Only the short-lived proxy token and the username are stored; the password never is.
+' Registry access is allowed from both the render thread and Task threads.
+function SessionToken() as string
+    sec = CreateObject("roRegistrySection", "ott_session")
+    if not sec.Exists("token") then return ""
+    expires = Val(sec.Read("expiresAt"))
+    if expires <= CreateObject("roDateTime").AsSeconds() then return ""
+    return sec.Read("token")
+end function
+
+function SessionUsername() as string
+    sec = CreateObject("roRegistrySection", "ott_session")
+    if sec.Exists("username") then return sec.Read("username")
+    return ""
+end function
+
+sub SessionSave(username as string, token as string, expiresInSeconds as integer)
+    sec = CreateObject("roRegistrySection", "ott_session")
+    now = CreateObject("roDateTime").AsSeconds()
+    sec.Write("token", token)
+    sec.Write("username", username)
+    sec.Write("expiresAt", (now + expiresInSeconds).ToStr())
+    sec.Flush()
+end sub
+
+sub SessionClear()
+    sec = CreateObject("roRegistrySection", "ott_session")
+    sec.Delete("token")
+    sec.Delete("expiresAt")
+    sec.Flush()
+end sub

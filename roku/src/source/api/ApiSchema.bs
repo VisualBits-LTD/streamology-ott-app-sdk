@@ -1,0 +1,24 @@
+' Required-field lists and routes mirrored BY HAND from contract/openapi.yaml.
+' scripts/check-contract.js (run by `make validate`) fails if these drift from the contract.
+' Route templates use {name}/{id} placeholders exactly as written in the contract.
+function ApiSchema() as object
+    return {
+        routes: [
+            "/streams",
+            "/streams/{name}",
+            "/clips",
+            "/clips/{id}",
+            "/clips/{id}/media",
+            "/auth/login"
+        ]
+        required: {
+            Pagination: ["current_page", "per_page", "total", "last_page"]
+            PlaybackUrls: ["hls", "hls_low_latency", "dvr"]
+            Stream: ["id", "name", "title", "type", "is_managed", "enabled", "on_demand", "region", "location_id", "latitude", "longitude", "tags", "config_version"]
+            ClipStreamRef: ["id", "name", "title"]
+            ClipMedia: ["video", "download", "thumbnail", "sprite", "expires_at"]
+            Clip: ["id", "name", "stream", "start", "end", "duration", "restricted", "draft", "tags", "status"]
+        }
+        problemCodes: ["bad_request", "unauthenticated", "forbidden", "not_found", "method_not_allowed", "conflict", "precondition_failed", "validation_failed", "precondition_required", "rate_limited", "server_error", "apply_failed", "service_unavailable"]
+    }
+end function

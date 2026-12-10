@@ -1,0 +1,33 @@
+' Maps the stable client errors (ApiError / NetworkError / ResponseValidationError, plus the
+' app-level StreamOffline / PlaybackError / ConfigError) to a user state.
+' Returns { title, message, retry, signIn } — an offline stream is deliberately distinct from a
+' network failure: it is a normal content state, not something a retry would fix.
+function DescribeError(error as object) as object
+    kind = error.kind
+    if kind = "StreamOffline" then
+        return { title: "Stream offline", message: "This stream is not live right now. Please check back later.", retry: false, signIn: false }
+    else if kind = "NetworkError" then
+        return { title: "No connection", message: "We could not reach the service. Check your network connection and try again.", retry: true, signIn: false }
+    else if kind = "ResponseValidationError" then
+        return { title: "Unexpected response", message: "The service returned data this app does not understand. Please try again later.", retry: true, signIn: false }
+    else if kind = "PlaybackError" then
+        return { title: "Playback problem", message: "The video could not be played.", retry: true, signIn: false }
+    else if kind = "ConfigError" then
+        return { title: "App not configured", message: error.message, retry: false, signIn: false }
+    else if kind = "ApiError" then
+        code = error.code
+        if code = "unauthenticated" then
+            return { title: "Please sign in", message: "Your session has ended. Sign in again to continue.", retry: false, signIn: true }
+        else if code = "forbidden" then
+            return { title: "Not available", message: "Your account cannot view this content.", retry: false, signIn: false }
+        else if code = "not_found" then
+            return { title: "Not found", message: "This item is no longer available.", retry: false, signIn: false }
+        else if code = "rate_limited" then
+            return { title: "Too many requests", message: "Please wait a moment and try again.", retry: true, signIn: false }
+        else if code = "service_unavailable" then
+            return { title: "Service unavailable", message: "The service is temporarily unavailable. Please try again shortly.", retry: true, signIn: false }
+        end if
+        return { title: "Something went wrong", message: "Error: " + code, retry: true, signIn: false }
+    end if
+    return { title: "Something went wrong", message: "Please try again.", retry: true, signIn: false }
+end function

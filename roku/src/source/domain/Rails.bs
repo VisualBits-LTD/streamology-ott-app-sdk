@@ -1,0 +1,142 @@
+import "pkg:/source/Utils.bs"
+
+' Pure builders from API results to UI items. Rail items are plain AAs:
+' { id: "stream:<name>" | "clip:<id>", title, description, poster }.
+
+function StreamItem(s as object) as object
+    return { id: "stream:" + s.name, title: s.title, description: "Live", poster: "" }
+end function
+
+function ClipItem(c as object) as object
+    poster = ""
+    if OttIsAA(c.media) then
+        if OttIsString(c.media.thumbnail) then poster = c.media.thumbnail
+    end if
+    desc = FormatDuration(c.duration)
+    if OttIsString(c.description) then
+        if c.description <> "" then desc = desc + "  " + c.description
+    end if
+    return { id: "clip:" + c.id.ToStr(), title: c.name, description: desc, poster: poster }
+end function
+
+function FormatDuration(seconds as dynamic) as string
+    if not OttIsNumber(seconds) then return ""
+    total = Int(seconds)
+    h = total \ 3600
+    m = (total mod 3600) \ 60
+    s = total mod 60
+    if h > 0 then return h.ToStr() + ":" + Right("0" + m.ToStr(), 2) + ":" + Right("0" + s.ToStr(), 2)
+    return m.ToStr() + ":" + Right("0" + s.ToStr(), 2)
+end function
+
+' A stream is only watchable when enabled and it has a public HLS URL.
+function StreamIsOffline(s as object) as boolean
+    if s.enabled = false then return true
+    if not OttIsAA(s.urls) then return true
+    return not OttIsString(s.urls.hls)
+end function
+
+' Most frequent tag ids first (stable by first appearance on ties), capped at maxTags.
+function TopTagIds(clips as object, maxTags as integer) as object
+    counts = {}
+    order = []
+    for each c in clips
+        for each t in c.tags
+            k = t.ToStr()
+            if not counts.DoesExist(k) then
+                counts[k] = 0
+                order.Push(t)
+            end if
+            counts[k] = counts[k] + 1
+        end for
+    end for
+    ' simple selection sort: the tag set is tiny
+    for i = 0 to order.Count() - 2
+        best = i
+        for j = i + 1 to order.Count() - 1
+            if counts[order[j].ToStr()] > counts[order[best].ToStr()] then best = j
+        end for
+        if best <> i then
+            tmp = order[i]
+            order[i] = order[best]
+            order[best] = tmp
+        end if
+    end for
+    top = []
+    for i = 0 to order.Count() - 1
+        if top.Count() >= maxTags then exit for
+        top.Push(order[i])
+    end for
+    return top
+end function
+
+' Builds the home rails: live streams, latest clips, one rail per top clip tag (fetched with
+' tags[]), and media files (imported clips, which have no stream). Returns
+' { ok: true, rails: [{ title, items }] } or the first hard failure from the primary calls.
+' Tag rails are best-effort: a failing tag rail is skipped rather than failing the home screen.
+function BuildHomeRails(client as object, features as object) as object
+    rails = []
+    if features.liveStreams then
+        r = client.listStreams({ results: 25 })
+        if not r.ok then return r
+        items = []
+        for each s in r.data.data
+            if not StreamIsOffline(s) then items.Push(StreamItem(s))
+        end for
+        if items.Count() > 0 then rails.Push({ title: "Live now", items: items })
+    end if
+
+    if features.clips or features.mediaFiles or features.tagRails then
+        r = client.listClips({ results: 100, include: "media" })
+        if not r.ok then return r
+        clips = r.data.data
+        if features.clips then
+            items = []
+            for each c in clips
+                if items.Count() >= 20 then exit for
+                if c.status = "completed" then items.Push(ClipItem(c))
+            end for
+            if items.Count() > 0 then rails.Push({ title: "Latest clips", items: items })
+        end if
+        if features.tagRails then
+            for each tagId in TopTagIds(clips, 5)
+                tr = client.listClips({ tags: [tagId.ToStr()], results: 20, include: "media" })
+                if tr.ok then
+                    items = []
+                    for each c in tr.data.data
+                        if c.status = "completed" then items.Push(ClipItem(c))
+                    end for
+                    ' Contract v2 exposes tag ids only (no tag-name endpoint), so rails are labelled by id.
+                    if items.Count() > 0 then rails.Push({ title: "Tag " + tagId.ToStr(), items: items })
+                end if
+            end for
+        end if
+        if features.mediaFiles then
+            items = []
+            for each c in clips
+                if not OttIsAA(c.stream) and c.status = "completed" then items.Push(ClipItem(c))
+            end for
+            if items.Count() > 0 then rails.Push({ title: "Media files", items: items })
+        end if
+    end if
+    return { ok: true, rails: rails }
+end function
+
+function SearchItems(client as object, query as string, features as object) as object
+    items = []
+    if features.liveStreams then
+        r = client.listStreams({ search: query, results: 25 })
+        if not r.ok then return r
+        for each s in r.data.data
+            items.Push(StreamItem(s))
+        end for
+    end if
+    if features.clips then
+        r = client.listClips({ q: query, results: 25, include: "media" })
+        if not r.ok then return r
+        for each c in r.data.data
+            items.Push(ClipItem(c))
+        end for
+    end if
+    return { ok: true, items: items }
+end function
