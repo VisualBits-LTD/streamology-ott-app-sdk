@@ -5,19 +5,24 @@ function ApiSchema() as object
     return {
         routes: [
             "/streams",
+            "/streams/status",
             "/streams/{name}",
+            "/streams/{name}/status",
             "/clips",
             "/clips/{id}",
             "/clips/{id}/media",
+            "/player-config",
             "/auth/login"
         ]
         required: {
             Pagination: ["current_page", "per_page", "total", "last_page"]
-            PlaybackUrls: ["hls", "hls_low_latency", "dvr"]
-            Stream: ["id", "name", "title", "type", "is_managed", "enabled", "on_demand", "region", "location_id", "latitude", "longitude", "tags", "config_version"]
+            PlaybackUrls: ["thumbnail", "dvr_thumbnail"]
+            Stream: ["id", "name", "title", "type", "is_managed", "enabled", "on_demand", "region", "location_id", "latitude", "longitude", "tags", "config_version", "urls"]
+            StreamStatus: ["id", "name", "status", "state", "last_updated", "stale"]
             ClipStreamRef: ["id", "name", "title"]
             ClipMedia: ["video", "download", "thumbnail", "sprite", "expires_at"]
             Clip: ["id", "name", "stream", "start", "end", "duration", "restricted", "draft", "tags", "status"]
+            PlayerConfigDocument: ["player", "project_id", "version", "schema_version", "config", "layouts"]
         }
         problemCodes: ["bad_request", "unauthenticated", "forbidden", "not_found", "method_not_allowed", "conflict", "precondition_failed", "validation_failed", "precondition_required", "rate_limited", "server_error", "apply_failed", "service_unavailable"]
     }

@@ -22,6 +22,8 @@ import okhttp3.HttpUrl
 import com.streamology.ott.generated.model.Problem
 import com.streamology.ott.generated.model.StreamEnvelope
 import com.streamology.ott.generated.model.StreamList
+import com.streamology.ott.generated.model.StreamStatusEnvelope
+import com.streamology.ott.generated.model.StreamStatusList
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -52,7 +54,7 @@ class StreamsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
 
     /**
      * Stream detail with public playback URLs
-     * 
+     * Identity and summary fields plus public playback &#x60;urls&#x60; (HLS, low-latency HLS, DVR, thumbnail, DVR thumbnail). &#x60;urls.dvr_thumbnail&#x60; is a template with a literal &#x60;{timestamp}&#x60;. URLs are null until a server is assigned. Live status is not included. URLs of a syndicated stream already carry the &#x60;subscriber_project_id&#x60; attribution; use them as given. 
      * @param name 
      * @return StreamEnvelope
      * @throws IllegalStateException If the request is not correctly configured
@@ -83,7 +85,7 @@ class StreamsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
 
     /**
      * Stream detail with public playback URLs
-     * 
+     * Identity and summary fields plus public playback &#x60;urls&#x60; (HLS, low-latency HLS, DVR, thumbnail, DVR thumbnail). &#x60;urls.dvr_thumbnail&#x60; is a template with a literal &#x60;{timestamp}&#x60;. URLs are null until a server is assigned. Live status is not included. URLs of a syndicated stream already carry the &#x60;subscriber_project_id&#x60; attribution; use them as given. 
      * @param name 
      * @return ApiResponse<StreamEnvelope?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -122,6 +124,151 @@ class StreamsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
     }
 
     /**
+     * Live status of a stream
+     * Requires stream_read. Same document as one item of the bulk read; 404 for a name that is not a stream of the project. &#x60;Cache-Control&#x60; is &#x60;private, max-age&#x3D;1&#x60;.
+     * @param name 
+     * @return StreamStatusEnvelope
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    suspend fun getStreamStatus(name: kotlin.String) : StreamStatusEnvelope = withContext(Dispatchers.IO) {
+        val localVarResponse = getStreamStatusWithHttpInfo(name = name)
+
+        return@withContext when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as StreamStatusEnvelope
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * Live status of a stream
+     * Requires stream_read. Same document as one item of the bulk read; 404 for a name that is not a stream of the project. &#x60;Cache-Control&#x60; is &#x60;private, max-age&#x3D;1&#x60;.
+     * @param name 
+     * @return ApiResponse<StreamStatusEnvelope?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    suspend fun getStreamStatusWithHttpInfo(name: kotlin.String) : ApiResponse<StreamStatusEnvelope?> = withContext(Dispatchers.IO) {
+        val localVariableConfig = getStreamStatusRequestConfig(name = name)
+
+        return@withContext request<Unit, StreamStatusEnvelope>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getStreamStatus
+     *
+     * @param name 
+     * @return RequestConfig
+     */
+    fun getStreamStatusRequestConfig(name: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json, application/problem+json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/streams/{name}/status".replace("{"+"name"+"}", encodeURIComponent(name.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * Live status of several streams
+     * Requires stream_read. Volatile, so not part of the stream documents. &#x60;stale&#x60; is true when the stream server could not be read: &#x60;status&#x60; is then &#x60;unknown&#x60; and &#x60;last_updated&#x60; is the last good observation. Only streams of the project are returned; unknown names are omitted. Responses are &#x60;Cache-Control: private, max-age&#x3D;1&#x60; and carry no ETag. 
+     * @param names Stream names (1 to 100, distinct).
+     * @return StreamStatusList
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    suspend fun getStreamsStatus(names: kotlin.collections.Set<kotlin.String>) : StreamStatusList = withContext(Dispatchers.IO) {
+        val localVarResponse = getStreamsStatusWithHttpInfo(names = names)
+
+        return@withContext when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as StreamStatusList
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * Live status of several streams
+     * Requires stream_read. Volatile, so not part of the stream documents. &#x60;stale&#x60; is true when the stream server could not be read: &#x60;status&#x60; is then &#x60;unknown&#x60; and &#x60;last_updated&#x60; is the last good observation. Only streams of the project are returned; unknown names are omitted. Responses are &#x60;Cache-Control: private, max-age&#x3D;1&#x60; and carry no ETag. 
+     * @param names Stream names (1 to 100, distinct).
+     * @return ApiResponse<StreamStatusList?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    suspend fun getStreamsStatusWithHttpInfo(names: kotlin.collections.Set<kotlin.String>) : ApiResponse<StreamStatusList?> = withContext(Dispatchers.IO) {
+        val localVariableConfig = getStreamsStatusRequestConfig(names = names)
+
+        return@withContext request<Unit, StreamStatusList>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getStreamsStatus
+     *
+     * @param names Stream names (1 to 100, distinct).
+     * @return RequestConfig
+     */
+    fun getStreamsStatusRequestConfig(names: kotlin.collections.Set<kotlin.String>) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                put("names[]", toMultiValue(names.toList(), "multi"))
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json, application/problem+json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/streams/status",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * enum for parameter tagMatch
      */
      enum class TagMatchListStreams(val value: kotlin.String) {
@@ -139,14 +286,36 @@ class StreamsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
      }
 
     /**
+     * enum for parameter sort
+     */
+     enum class SortListStreams(val value: kotlin.String) {
+         @SerialName(value = "name") NAME("name"),
+         @SerialName(value = "-name") MINUS_NAME("-name");
+
+        /**
+         * Override [toString()] to avoid using the enum variable name as the value, and instead use
+         * the actual value defined in the API spec file.
+         *
+         * This solves a problem when the variable name and its value are different, and ensures that
+         * the client sends the correct enum values to the server always.
+         */
+        override fun toString(): kotlin.String = "$value"
+     }
+
+    /**
      * List streams
-     * Requires the stream_read ability. Live status is not part of v2.
+     * Requires the stream_read ability. Live status is not part of the stream documents; read it with &#x60;GET /streams/status&#x60;. Filters combine with AND. Each item carries &#x60;urls.thumbnail&#x60; and &#x60;urls.dvr_thumbnail&#x60; (null until a server is assigned), so grids need no per-stream detail read. 
      * @param page  (optional, default to 1)
      * @param results Page size. (optional)
      * @param tag A single tag slug or name. (optional)
      * @param tags Tag ids, slugs or names (max 20). (optional)
      * @param tagMatch all (default) requires every tag; any requires at least one. (optional, default to all)
-     * @param search Match on title or name. (optional)
+     * @param search Case-insensitive, 3 to 255 characters; matches the start of the name or anywhere in the title. (optional)
+     * @param sort Sort column; prefix with &#x60;-&#x60; for descending. Default &#x60;name&#x60;. (optional)
+     * @param enabled &#x60;true&#x60; returns only enabled streams, &#x60;false&#x60; only disabled ones; omit for both. (optional)
+     * @param location Only streams at this location id. (optional)
+     * @param region Only streams in this region slug. (optional)
+     * @param bbox Bounding box minLon,minLat,maxLon,maxLat. (optional)
      * @return StreamList
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -156,8 +325,8 @@ class StreamsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    suspend fun listStreams(page: kotlin.Int? = 1, results: kotlin.Int? = null, tag: kotlin.String? = null, tags: kotlin.collections.List<kotlin.String>? = null, tagMatch: TagMatchListStreams? = TagMatchListStreams.ALL, search: kotlin.String? = null) : StreamList = withContext(Dispatchers.IO) {
-        val localVarResponse = listStreamsWithHttpInfo(page = page, results = results, tag = tag, tags = tags, tagMatch = tagMatch, search = search)
+    suspend fun listStreams(page: kotlin.Int? = 1, results: kotlin.Int? = null, tag: kotlin.String? = null, tags: kotlin.collections.List<kotlin.String>? = null, tagMatch: TagMatchListStreams? = TagMatchListStreams.ALL, search: kotlin.String? = null, sort: SortListStreams? = null, enabled: kotlin.Boolean? = null, location: kotlin.Int? = null, region: kotlin.String? = null, bbox: kotlin.String? = null) : StreamList = withContext(Dispatchers.IO) {
+        val localVarResponse = listStreamsWithHttpInfo(page = page, results = results, tag = tag, tags = tags, tagMatch = tagMatch, search = search, sort = sort, enabled = enabled, location = location, region = region, bbox = bbox)
 
         return@withContext when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as StreamList
@@ -176,21 +345,26 @@ class StreamsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
 
     /**
      * List streams
-     * Requires the stream_read ability. Live status is not part of v2.
+     * Requires the stream_read ability. Live status is not part of the stream documents; read it with &#x60;GET /streams/status&#x60;. Filters combine with AND. Each item carries &#x60;urls.thumbnail&#x60; and &#x60;urls.dvr_thumbnail&#x60; (null until a server is assigned), so grids need no per-stream detail read. 
      * @param page  (optional, default to 1)
      * @param results Page size. (optional)
      * @param tag A single tag slug or name. (optional)
      * @param tags Tag ids, slugs or names (max 20). (optional)
      * @param tagMatch all (default) requires every tag; any requires at least one. (optional, default to all)
-     * @param search Match on title or name. (optional)
+     * @param search Case-insensitive, 3 to 255 characters; matches the start of the name or anywhere in the title. (optional)
+     * @param sort Sort column; prefix with &#x60;-&#x60; for descending. Default &#x60;name&#x60;. (optional)
+     * @param enabled &#x60;true&#x60; returns only enabled streams, &#x60;false&#x60; only disabled ones; omit for both. (optional)
+     * @param location Only streams at this location id. (optional)
+     * @param region Only streams in this region slug. (optional)
+     * @param bbox Bounding box minLon,minLat,maxLon,maxLat. (optional)
      * @return ApiResponse<StreamList?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    suspend fun listStreamsWithHttpInfo(page: kotlin.Int?, results: kotlin.Int?, tag: kotlin.String?, tags: kotlin.collections.List<kotlin.String>?, tagMatch: TagMatchListStreams?, search: kotlin.String?) : ApiResponse<StreamList?> = withContext(Dispatchers.IO) {
-        val localVariableConfig = listStreamsRequestConfig(page = page, results = results, tag = tag, tags = tags, tagMatch = tagMatch, search = search)
+    suspend fun listStreamsWithHttpInfo(page: kotlin.Int?, results: kotlin.Int?, tag: kotlin.String?, tags: kotlin.collections.List<kotlin.String>?, tagMatch: TagMatchListStreams?, search: kotlin.String?, sort: SortListStreams?, enabled: kotlin.Boolean?, location: kotlin.Int?, region: kotlin.String?, bbox: kotlin.String?) : ApiResponse<StreamList?> = withContext(Dispatchers.IO) {
+        val localVariableConfig = listStreamsRequestConfig(page = page, results = results, tag = tag, tags = tags, tagMatch = tagMatch, search = search, sort = sort, enabled = enabled, location = location, region = region, bbox = bbox)
 
         return@withContext request<Unit, StreamList>(
             localVariableConfig
@@ -205,10 +379,15 @@ class StreamsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
      * @param tag A single tag slug or name. (optional)
      * @param tags Tag ids, slugs or names (max 20). (optional)
      * @param tagMatch all (default) requires every tag; any requires at least one. (optional, default to all)
-     * @param search Match on title or name. (optional)
+     * @param search Case-insensitive, 3 to 255 characters; matches the start of the name or anywhere in the title. (optional)
+     * @param sort Sort column; prefix with &#x60;-&#x60; for descending. Default &#x60;name&#x60;. (optional)
+     * @param enabled &#x60;true&#x60; returns only enabled streams, &#x60;false&#x60; only disabled ones; omit for both. (optional)
+     * @param location Only streams at this location id. (optional)
+     * @param region Only streams in this region slug. (optional)
+     * @param bbox Bounding box minLon,minLat,maxLon,maxLat. (optional)
      * @return RequestConfig
      */
-    fun listStreamsRequestConfig(page: kotlin.Int?, results: kotlin.Int?, tag: kotlin.String?, tags: kotlin.collections.List<kotlin.String>?, tagMatch: TagMatchListStreams?, search: kotlin.String?) : RequestConfig<Unit> {
+    fun listStreamsRequestConfig(page: kotlin.Int?, results: kotlin.Int?, tag: kotlin.String?, tags: kotlin.collections.List<kotlin.String>?, tagMatch: TagMatchListStreams?, search: kotlin.String?, sort: SortListStreams?, enabled: kotlin.Boolean?, location: kotlin.Int?, region: kotlin.String?, bbox: kotlin.String?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
@@ -229,6 +408,21 @@ class StreamsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
                 }
                 if (search != null) {
                     put("search", listOf(search.toString()))
+                }
+                if (sort != null) {
+                    put("sort", listOf(sort.value))
+                }
+                if (enabled != null) {
+                    put("enabled", listOf(enabled.toString()))
+                }
+                if (location != null) {
+                    put("location", listOf(location.toString()))
+                }
+                if (region != null) {
+                    put("region", listOf(region.toString()))
+                }
+                if (bbox != null) {
+                    put("bbox", listOf(bbox.toString()))
                 }
             }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()

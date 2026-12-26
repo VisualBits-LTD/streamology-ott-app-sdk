@@ -21,8 +21,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
+ * Public URLs, null until a server is assigned. List items carry only `thumbnail` and `dvr_thumbnail`; the detail read adds `hls`, `hls_low_latency` and `dvr` (`dvr` is null when the effective DVR retention is 0). URLs of syndicated streams carry the `subscriber_project_id` attribution. 
  *
+ * @param thumbnail 
+ * @param dvrThumbnail Template with a literal `{timestamp}` placeholder; null without retained DVR.
  * @param hls 
  * @param hlsLowLatency 
  * @param dvr 
@@ -31,14 +33,21 @@ import kotlinx.serialization.Contextual
 
 data class PlaybackUrls (
 
+    @Contextual @SerialName(value = "thumbnail")
+    val thumbnail: java.net.URI?,
+
+    /* Template with a literal `{timestamp}` placeholder; null without retained DVR. */
+    @SerialName(value = "dvr_thumbnail")
+    val dvrThumbnail: kotlin.String?,
+
     @Contextual @SerialName(value = "hls")
-    val hls: java.net.URI?,
+    val hls: java.net.URI? = null,
 
     @Contextual @SerialName(value = "hls_low_latency")
-    val hlsLowLatency: java.net.URI?,
+    val hlsLowLatency: java.net.URI? = null,
 
     @Contextual @SerialName(value = "dvr")
-    val dvr: java.net.URI?
+    val dvr: java.net.URI? = null
 
 ) {
 

@@ -24,6 +24,7 @@ open class StreamsAPI {
     /**
      Stream detail with public playback URLs
      - GET /streams/{name}
+     - Identity and summary fields plus public playback `urls` (HLS, low-latency HLS, DVR, thumbnail, DVR thumbnail). `urls.dvr_thumbnail` is a template with a literal `{timestamp}`. URLs are null until a server is assigned. Live status is not included. URLs of a syndicated stream already carry the `subscriber_project_id` attribution; use them as given. 
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -54,11 +55,107 @@ open class StreamsAPI {
     }
 
     /**
+     Live status of a stream
+     
+     - parameter name: (path)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: StreamStatusEnvelope
+     */
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    open class func getStreamStatus(name: String, apiConfiguration: OTTGeneratedAPIAPIConfiguration = OTTGeneratedAPIAPIConfiguration.shared) async throws(ErrorResponse) -> StreamStatusEnvelope {
+        return try await getStreamStatusWithRequestBuilder(name: name, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     Live status of a stream
+     - GET /streams/{name}/status
+     - Requires stream_read. Same document as one item of the bulk read; 404 for a name that is not a stream of the project. `Cache-Control` is `private, max-age=1`.
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter name: (path)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<StreamStatusEnvelope> 
+     */
+    open class func getStreamStatusWithRequestBuilder(name: String, apiConfiguration: OTTGeneratedAPIAPIConfiguration = OTTGeneratedAPIAPIConfiguration.shared) -> RequestBuilder<StreamStatusEnvelope> {
+        var localVariablePath = "/streams/{name}/status"
+        let namePreEscape = "\(APIHelper.mapValueToPathItem(name))"
+        let namePostEscape = namePreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{name}", with: namePostEscape, options: .literal, range: nil)
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<StreamStatusEnvelope>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+     Live status of several streams
+     
+     - parameter names: (query) Stream names (1 to 100, distinct). 
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: StreamStatusList
+     */
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    open class func getStreamsStatus(names: Set<String>, apiConfiguration: OTTGeneratedAPIAPIConfiguration = OTTGeneratedAPIAPIConfiguration.shared) async throws(ErrorResponse) -> StreamStatusList {
+        return try await getStreamsStatusWithRequestBuilder(names: names, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     Live status of several streams
+     - GET /streams/status
+     - Requires stream_read. Volatile, so not part of the stream documents. `stale` is true when the stream server could not be read: `status` is then `unknown` and `last_updated` is the last good observation. Only streams of the project are returned; unknown names are omitted. Responses are `Cache-Control: private, max-age=1` and carry no ETag. 
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter names: (query) Stream names (1 to 100, distinct). 
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<StreamStatusList> 
+     */
+    open class func getStreamsStatusWithRequestBuilder(names: Set<String>, apiConfiguration: OTTGeneratedAPIAPIConfiguration = OTTGeneratedAPIAPIConfiguration.shared) -> RequestBuilder<StreamStatusList> {
+        let localVariablePath = "/streams/status"
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "names[]": (wrappedValue: names.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+        ])
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<StreamStatusList>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
      * enum for parameter tagMatch
      */
     public enum TagMatch_listStreams: String, Sendable, CaseIterable {
         case all = "all"
         case any = "any"
+    }
+
+    /**
+     * enum for parameter sort
+     */
+    public enum Sort_listStreams: String, Sendable, CaseIterable {
+        case name = "name"
+        case name2 = "-name"
     }
 
     /**
@@ -69,19 +166,24 @@ open class StreamsAPI {
      - parameter tag: (query) A single tag slug or name. (optional)
      - parameter tags: (query) Tag ids, slugs or names (max 20). (optional)
      - parameter tagMatch: (query) all (default) requires every tag; any requires at least one. (optional, default to .all)
-     - parameter search: (query) Match on title or name. (optional)
+     - parameter search: (query) Case-insensitive, 3 to 255 characters; matches the start of the name or anywhere in the title. (optional)
+     - parameter sort: (query) Sort column; prefix with &#x60;-&#x60; for descending. Default &#x60;name&#x60;. (optional)
+     - parameter enabled: (query) &#x60;true&#x60; returns only enabled streams, &#x60;false&#x60; only disabled ones; omit for both. (optional)
+     - parameter location: (query) Only streams at this location id. (optional)
+     - parameter region: (query) Only streams in this region slug. (optional)
+     - parameter bbox: (query) Bounding box minLon,minLat,maxLon,maxLat. (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: StreamList
      */
     @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
-    open class func listStreams(page: Int? = nil, results: Int? = nil, tag: String? = nil, tags: [String]? = nil, tagMatch: TagMatch_listStreams? = nil, search: String? = nil, apiConfiguration: OTTGeneratedAPIAPIConfiguration = OTTGeneratedAPIAPIConfiguration.shared) async throws(ErrorResponse) -> StreamList {
-        return try await listStreamsWithRequestBuilder(page: page, results: results, tag: tag, tags: tags, tagMatch: tagMatch, search: search, apiConfiguration: apiConfiguration).execute().body
+    open class func listStreams(page: Int? = nil, results: Int? = nil, tag: String? = nil, tags: [String]? = nil, tagMatch: TagMatch_listStreams? = nil, search: String? = nil, sort: Sort_listStreams? = nil, enabled: Bool? = nil, location: Int? = nil, region: String? = nil, bbox: String? = nil, apiConfiguration: OTTGeneratedAPIAPIConfiguration = OTTGeneratedAPIAPIConfiguration.shared) async throws(ErrorResponse) -> StreamList {
+        return try await listStreamsWithRequestBuilder(page: page, results: results, tag: tag, tags: tags, tagMatch: tagMatch, search: search, sort: sort, enabled: enabled, location: location, region: region, bbox: bbox, apiConfiguration: apiConfiguration).execute().body
     }
 
     /**
      List streams
      - GET /streams
-     - Requires the stream_read ability. Live status is not part of v2.
+     - Requires the stream_read ability. Live status is not part of the stream documents; read it with `GET /streams/status`. Filters combine with AND. Each item carries `urls.thumbnail` and `urls.dvr_thumbnail` (null until a server is assigned), so grids need no per-stream detail read. 
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -91,11 +193,16 @@ open class StreamsAPI {
      - parameter tag: (query) A single tag slug or name. (optional)
      - parameter tags: (query) Tag ids, slugs or names (max 20). (optional)
      - parameter tagMatch: (query) all (default) requires every tag; any requires at least one. (optional, default to .all)
-     - parameter search: (query) Match on title or name. (optional)
+     - parameter search: (query) Case-insensitive, 3 to 255 characters; matches the start of the name or anywhere in the title. (optional)
+     - parameter sort: (query) Sort column; prefix with &#x60;-&#x60; for descending. Default &#x60;name&#x60;. (optional)
+     - parameter enabled: (query) &#x60;true&#x60; returns only enabled streams, &#x60;false&#x60; only disabled ones; omit for both. (optional)
+     - parameter location: (query) Only streams at this location id. (optional)
+     - parameter region: (query) Only streams in this region slug. (optional)
+     - parameter bbox: (query) Bounding box minLon,minLat,maxLon,maxLat. (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: RequestBuilder<StreamList> 
      */
-    open class func listStreamsWithRequestBuilder(page: Int? = nil, results: Int? = nil, tag: String? = nil, tags: [String]? = nil, tagMatch: TagMatch_listStreams? = nil, search: String? = nil, apiConfiguration: OTTGeneratedAPIAPIConfiguration = OTTGeneratedAPIAPIConfiguration.shared) -> RequestBuilder<StreamList> {
+    open class func listStreamsWithRequestBuilder(page: Int? = nil, results: Int? = nil, tag: String? = nil, tags: [String]? = nil, tagMatch: TagMatch_listStreams? = nil, search: String? = nil, sort: Sort_listStreams? = nil, enabled: Bool? = nil, location: Int? = nil, region: String? = nil, bbox: String? = nil, apiConfiguration: OTTGeneratedAPIAPIConfiguration = OTTGeneratedAPIAPIConfiguration.shared) -> RequestBuilder<StreamList> {
         let localVariablePath = "/streams"
         let localVariableURLString = apiConfiguration.basePath + localVariablePath
         let localVariableParameters: [String: Any]? = nil
@@ -108,6 +215,11 @@ open class StreamsAPI {
             "tags[]": (wrappedValue: tags?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
             "tag_match": (wrappedValue: tagMatch?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
             "search": (wrappedValue: search?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "sort": (wrappedValue: sort?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "enabled": (wrappedValue: enabled?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "location": (wrappedValue: location?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "region": (wrappedValue: region?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "bbox": (wrappedValue: bbox?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
         ])
 
         let localVariableNillableHeaders: [String: Any?] = [

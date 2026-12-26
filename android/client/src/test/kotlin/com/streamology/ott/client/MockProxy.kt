@@ -53,6 +53,9 @@ class MockProxy : AutoCloseable {
         if (r.method != "GET") return problem(405, "error-405.json").setHeader("Allow", "GET")
         return when {
             path == "/streams" -> json(200, "streams-list.json")
+            path == "/streams/status" -> json(200, "streams-status.json")
+            path == "/streams/demo-fountain/status" -> json(200, "stream-status.json")
+            path == "/player-config" -> json(200, "player-config.json")
             path.startsWith("/streams/") -> if (path == "/streams/demo-fountain") json(200, "stream-detail.json") else problem(404, "error-404.json")
             path == "/clips" -> if (url.queryParameter("tag") == "news") json(200, "clips-list-tag-news.json") else json(200, "clips-list.json")
             path == "/clips/812" -> json(200, "clip-detail.json")

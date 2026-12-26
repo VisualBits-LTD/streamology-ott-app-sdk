@@ -1,0 +1,20 @@
+{
+  "data": [
+    {
+      "id": 14,
+      "name": "demo-fountain",
+      "status": "online",
+      "state": "online",
+      "last_updated": "2026-11-12T16:30:00Z",
+      "stale": false
+    },
+    {
+      "id": 15,
+      "name": "demo-harbor",
+      "status": "offline",
+      "state": "idle",
+      "last_updated": "2026-11-12T16:30:00Z",
+      "stale": false
+    }
+  ]
+}

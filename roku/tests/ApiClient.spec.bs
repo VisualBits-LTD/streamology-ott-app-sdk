@@ -114,6 +114,39 @@ namespace tests
             m.assertInvalid(r.data.data.urls.dvr)
         end function
 
+        @it("reads bulk and single stream status")
+        function _()
+            MockReset({
+                "GET /streams/status?names%5B%5D=demo-fountain&names%5B%5D=demo-harbor": Respond(200, "streams-status.json")
+                "GET /streams/demo-fountain/status": Respond(200, "stream-status.json")
+            })
+            MockSetToken(MockViewerToken())
+            client = NewTestClient()
+            bulk = client.getStreamsStatus(["demo-fountain", "demo-harbor"])
+            m.assertTrue(bulk.ok)
+            m.assertEqual(bulk.data.data.Count(), 2)
+            one = client.getStreamStatus("demo-fountain")
+            m.assertTrue(one.ok)
+            m.assertEqual(one.data.data.state, "online")
+        end function
+
+        @it("searches clips with the search parameter")
+        function _()
+            MockReset({ "GET /clips?search=goal&sort=date": Respond(200, "clips-list.json") })
+            MockSetToken(MockViewerToken())
+            r = NewTestClient().listClips({ search: "goal", sort: "date" })
+            m.assertTrue(r.ok)
+        end function
+
+        @it("reads the player config")
+        function _()
+            MockReset({ "GET /player-config": Respond(200, "player-config.json") })
+            MockSetToken(MockViewerToken())
+            r = NewTestClient().getPlayerConfig()
+            m.assertTrue(r.ok)
+            m.assertEqual(r.data.data.player.name, "Lobby display")
+        end function
+
         @it("gets clip detail and signed media")
         function _()
             MockReset({

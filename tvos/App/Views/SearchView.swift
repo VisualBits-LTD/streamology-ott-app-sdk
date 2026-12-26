@@ -39,7 +39,7 @@ struct SearchView: View {
             // Debounce: task(id:) cancels the previous search when the text changes.
             try await Task.sleep(nanoseconds: 400_000_000)
             async let s: [LiveStream] = BrandConfig.Features.liveStreams ? app.client.listStreams(search: q).items : []
-            async let c: [Clip] = app.client.listClips(query: q, includeMedia: true).items
+            async let c: [Clip] = app.client.listClips(search: q, includeMedia: true).items
             (streams, clips) = try await (s, c)
             error = nil
         } catch is CancellationError {

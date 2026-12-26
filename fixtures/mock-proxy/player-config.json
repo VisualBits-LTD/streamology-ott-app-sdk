@@ -1,0 +1,38 @@
+{
+  "data": {
+    "player": {
+      "id": 3,
+      "name": "Lobby display"
+    },
+    "project_id": "7d1f0c9e-5a3b-4c1e-9f2a-0b6d8e4a1c55",
+    "version": 4,
+    "schema_version": 1,
+    "config": {
+      "defaultPlayerLayout": "grid",
+      "layoutId": 21,
+      "layoutIds": [
+        21
+      ],
+      "theme": "dark",
+      "telemetryEnabled": false,
+      "streamSelectorEnabled": true,
+      "archiveEnabled": true,
+      "idleTimeout": "5m",
+      "players": {
+        "player_1": {
+          "streamName": "demo-fountain"
+        }
+      }
+    },
+    "layouts": [
+      {
+        "id": 21,
+        "name": "Two up",
+        "layout": {
+          "columns": 2,
+          "rows": 1
+        }
+      }
+    ]
+  }
+}

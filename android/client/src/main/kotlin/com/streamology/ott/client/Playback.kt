@@ -11,8 +11,8 @@ sealed interface StreamPlayback {
 
 /** Streams carry live status only indirectly: disabled or without a public HLS URL means offline. */
 fun Stream.playback(): StreamPlayback {
-    val hls = urls?.hls
-    return if (enabled && hls != null) StreamPlayback.Playable(hls.toString(), urls?.hlsLowLatency?.toString())
+    val hls = urls.hls
+    return if (enabled && hls != null) StreamPlayback.Playable(hls.toString(), urls.hlsLowLatency?.toString())
     else StreamPlayback.Offline
 }
 

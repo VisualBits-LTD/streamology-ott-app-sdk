@@ -8,6 +8,7 @@
 - [setup.manifest.json](setup.manifest.json): pinned tools per platform
 
 ## Contract and data
+- [docs/CONSOLE_V2_REFRESH.md](docs/CONSOLE_V2_REFRESH.md): approved spec for the Console v2 refresh (stream status, player config, current stream/clip schemas)
 - [contract/openapi.yaml](contract/openapi.yaml): curated v2 subset (proposed for publication by Streamology); [contract/CONTRACT_VERSION](contract/CONTRACT_VERSION)
 - [docs/CLIENT_SEMANTICS.md](docs/CLIENT_SEMANTICS.md): error model, token provider, baseUrl, tag filters
 - [fixtures/mock-proxy/](fixtures/mock-proxy/): shared JSON responses

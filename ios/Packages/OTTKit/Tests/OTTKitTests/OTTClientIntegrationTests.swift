@@ -78,8 +78,30 @@ final class OTTClientIntegrationTests: XCTestCase {
         StubURLProtocol.reset { _ in .init(fixture: "stream-detail") }
         let stream = try await client().stream(name: "demo-fountain")
         XCTAssertEqual(StubURLProtocol.requests.first?.url?.path, "/streams/demo-fountain")
-        XCTAssertEqual(stream.urls?.hls, "https://media.example.com/demo-fountain/index.m3u8")
-        XCTAssertNil(stream.urls?.dvr)
+        XCTAssertEqual(stream.urls.hls, "https://media.example.com/demo-fountain/index.m3u8")
+        XCTAssertNil(stream.urls.dvr)
+    }
+
+    func testStreamStatusesSendNamesArrayAndDecode() async throws {
+        StubURLProtocol.reset { _ in .init(fixture: "streams-status") }
+        let statuses = try await client().streamStatuses(names: ["demo-fountain"])
+        let req = try XCTUnwrap(StubURLProtocol.requests.first)
+        XCTAssertEqual(req.url?.path, "/streams/status")
+        XCTAssertEqual(query(req).filter { $0.name == "names[]" }.compactMap(\.value), ["demo-fountain"])
+        XCTAssertEqual(statuses.count, 2)
+    }
+
+    func testClipSearchUsesSearchParameter() async throws {
+        StubURLProtocol.reset { _ in .init(fixture: "clips-list") }
+        _ = try await client().clips(search: "goal")
+        XCTAssertEqual(query(try XCTUnwrap(StubURLProtocol.requests.first)).first { $0.name == "search" }?.value, "goal")
+    }
+
+    func testPlayerConfigDecodes() async throws {
+        StubURLProtocol.reset { _ in .init(fixture: "player-config") }
+        let doc = try await client().playerConfig()
+        XCTAssertEqual(StubURLProtocol.requests.first?.url?.path, "/player-config")
+        XCTAssertEqual(doc.player.name, "Lobby display")
     }
 
     func testClipMediaParsesSignedURLs() async throws {

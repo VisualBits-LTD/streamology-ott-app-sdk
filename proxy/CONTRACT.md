@@ -13,17 +13,21 @@ The proxy serves these routes at its root and forwards to `{STREAMOLOGY_API_BASE
 | GET, HEAD | `/healthz` | none | handled locally (`200 ok`, `text/plain`); other methods `405` with `Allow: GET, HEAD` |
 | POST | `/auth/login` | none | handled locally |
 | GET | `/streams` | viewer | `/api/v2/streams` |
+| GET | `/streams/status` | viewer | `/api/v2/streams/status` |
 | GET | `/streams/{name}` | viewer | `/api/v2/streams/{name}` |
+| GET | `/streams/{name}/status` | viewer | `/api/v2/streams/{name}/status` |
 | GET | `/clips` | viewer | `/api/v2/clips` |
 | GET | `/clips/{id}` | viewer | `/api/v2/clips/{id}` |
 | GET | `/clips/{id}/media` | viewer | `/api/v2/clips/{id}/media` |
+| GET | `/player-config` | viewer | `/api/v2/player-config` |
 
-Shapes follow `contract/openapi.yaml`. Query parameters pass through unchanged (including `tag`, `tags[]`, `tag_match`, `page`, `results`, `stream`, `q`, `include`).
+Shapes follow `contract/openapi.yaml`. Query parameters pass through unchanged (including `tag`, `tags[]`, `tag_match`, `page`, `results`, `stream`, `search`, `sort`, `names[]`, `include`, ...).
 
 ## Allow-list and methods
 - Only the GET routes above are forwarded. Any other path: `404 not_found`. Any non-GET method on a forwarded path: `405 method_not_allowed` with an `Allow: GET` header. `POST /auth/login` is the only POST.
 - Path parameters must match `[A-Za-z0-9._-]+` (clip ids digits only); otherwise `404`. No path normalization tricks (`..`, encoded slashes) may reach the Streamology API.
 - `include=media` may be forwarded; the proxy never caches it.
+- `/player-config` returns the configuration of the player the app token is bound to; the app token must be player-bound, otherwise Streamology answers `404` (passed through).
 
 ## Authentication
 - Login: `POST /auth/login`, JSON `{"username","password"}`. Success `200` with `{"token","token_type":"Bearer","expires_in"}`; failure `401 unauthenticated`.

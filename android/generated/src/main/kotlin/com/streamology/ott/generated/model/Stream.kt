@@ -37,7 +37,7 @@ import kotlinx.serialization.Contextual
  * @param longitude 
  * @param tags Tag ids.
  * @param configVersion 
- * @param urls Public playback URLs. Present on detail.
+ * @param urls 
  */
 @Serializable
 
@@ -83,9 +83,8 @@ data class Stream (
     @SerialName(value = "config_version")
     val configVersion: kotlin.Int,
 
-    /* Public playback URLs. Present on detail. */
     @SerialName(value = "urls")
-    val urls: PlaybackUrls? = null
+    val urls: PlaybackUrls
 
 ) {
 

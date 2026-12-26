@@ -5,7 +5,7 @@ object BrandConfig {
     const val APP_NAME = "Example Mobile"
     const val APP_ID = "com.example.mobile.android"
     const val VERSION = "0.1.0"
-    const val CONTRACT_VERSION = "0.1.0-proposed"
+    const val CONTRACT_VERSION = "0.2.0-proposed"
 
     /** Viewer-facing proxy (or Streamology API v2 root for development). Never an app token. */
     const val BASE_URL = "https://proxy.example.com"

@@ -12,6 +12,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import live.streamology.ott.generated.apis.ClipsApi
+import live.streamology.ott.generated.apis.PlayersApi
 import live.streamology.ott.generated.apis.StreamsApi
 import live.streamology.ott.generated.infrastructure.ApiResponse
 import live.streamology.ott.generated.infrastructure.ClientError
@@ -21,8 +22,10 @@ import live.streamology.ott.generated.infrastructure.ServerException
 import live.streamology.ott.generated.models.Clip
 import live.streamology.ott.generated.models.ClipList
 import live.streamology.ott.generated.models.ClipMedia
+import live.streamology.ott.generated.models.PlayerConfigDocument
 import live.streamology.ott.generated.models.Stream
 import live.streamology.ott.generated.models.StreamList
+import live.streamology.ott.generated.models.StreamStatus
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -57,6 +60,7 @@ class StreamologyClient(
     private val http: OkHttpClient
     private val streams: StreamsApi
     private val clips: ClipsApi
+    private val players: PlayersApi
 
     init {
         require(allowInsecureHttp || this.baseUrl.startsWith("https://")) { "baseUrl must be HTTPS" }
@@ -74,6 +78,7 @@ class StreamologyClient(
             .build()
         streams = StreamsApi(this.baseUrl, http)
         clips = ClipsApi(this.baseUrl, http)
+        players = PlayersApi(this.baseUrl, http)
     }
 
     /** Proxy `POST /auth/login`. The caller stores the returned token (Android Keystore on device). */
@@ -104,27 +109,40 @@ class StreamologyClient(
     fun listStreams(
         page: Int = 1, results: Int? = null, tag: String? = null, tags: List<String>? = null,
         tagMatch: TagMatch = TagMatch.ALL, search: String? = null,
+        sort: StreamsApi.SortListStreams? = null, enabled: Boolean? = null, location: Int? = null,
+        region: String? = null, bbox: String? = null,
     ): StreamList = call {
         streams.listStreams(
             page = page, results = results, tag = tag, tags = tags,
             tagMatch = if (tagMatch == TagMatch.ANY) StreamsApi.TagMatchListStreams.ANY else StreamsApi.TagMatchListStreams.ALL,
-            search = search,
+            search = search, sort = sort, enabled = enabled, location = location, region = region, bbox = bbox,
         )
     }
 
     fun getStream(name: String): Stream = call { streams.getStream(name).data }
 
+    /** Live status of up to 100 distinct stream names; names that are not project streams are omitted. */
+    fun getStreamsStatus(names: Set<String>): List<StreamStatus> = call { streams.getStreamsStatus(names).data }
+
+    fun getStreamStatus(name: String): StreamStatus = call { streams.getStreamStatus(name).data }
+
+    /** Remote configuration of the player the proxy's app token is bound to. */
+    fun getPlayerConfig(): PlayerConfigDocument = call { players.getPlayerConfig().data }
+
     fun listClips(
         page: Int = 1, results: Int? = null, stream: String? = null, tag: String? = null,
-        tags: List<String>? = null, tagMatch: TagMatch = TagMatch.ALL, q: String? = null,
+        tags: List<String>? = null, tagMatch: TagMatch = TagMatch.ALL, search: String? = null,
+        sort: ClipsApi.SortListClips? = null, from: String? = null, to: String? = null,
+        status: ClipsApi.StatusListClips? = null, includeDrafts: Boolean = false,
         /** Embeds signed media URLs (thumbnail, video) in each clip; such responses are never cached. */
         includeMedia: Boolean = false,
     ): ClipList = call {
         clips.listClips(
             page = page, results = results, stream = stream, tag = tag, tags = tags,
             tagMatch = if (tagMatch == TagMatch.ANY) ClipsApi.TagMatchListClips.ANY else ClipsApi.TagMatchListClips.ALL,
-            q = q,
-            include = if (includeMedia) ClipsApi.IncludeListClips.MEDIA else null,
+            search = search, sort = sort, from = from, to = to, status = status,
+            include = listOfNotNull("drafts".takeIf { includeDrafts }, "media".takeIf { includeMedia })
+                .takeIf { it.isNotEmpty() }?.joinToString(","),
         )
     }
 

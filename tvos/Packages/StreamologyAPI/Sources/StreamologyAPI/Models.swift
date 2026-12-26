@@ -19,6 +19,30 @@ public struct PlaybackUrls: Codable, Hashable, Sendable {
     public let hls: URL?
     public let hlsLowLatency: URL?
     public let dvr: URL?
+    public let thumbnail: URL?
+    /// Template with a literal `{timestamp}` placeholder, so it is kept as a string.
+    public let dvrThumbnail: String?
+}
+
+public struct StreamStatus: Codable, Hashable, Sendable, Identifiable {
+    public let id: Int
+    public let name: String
+    public let status: String
+    public let state: String
+    public let lastUpdated: Date?
+    public let stale: Bool
+}
+
+public struct PlayerRef: Codable, Hashable, Sendable {
+    public let id: Int
+    public let name: String
+}
+
+public struct PlayerConfig: Codable, Hashable, Sendable {
+    public let player: PlayerRef
+    public let projectId: String
+    public let version: Int
+    public let schemaVersion: Int
 }
 
 public struct LiveStream: Codable, Hashable, Sendable, Identifiable {
@@ -28,10 +52,10 @@ public struct LiveStream: Codable, Hashable, Sendable, Identifiable {
     public let enabled: Bool
     public let onDemand: Bool
     public let tags: [Int]
-    public let urls: PlaybackUrls?
+    public let urls: PlaybackUrls
 
     /// Preferred live URL: low-latency HLS when offered, otherwise standard HLS.
-    public var playbackURL: URL? { urls?.hlsLowLatency ?? urls?.hls }
+    public var playbackURL: URL? { urls.hlsLowLatency ?? urls.hls }
     /// A stream with no playback URL or disabled is an offline stream, distinct from a network failure.
     public var isOffline: Bool { !enabled || playbackURL == nil }
 }

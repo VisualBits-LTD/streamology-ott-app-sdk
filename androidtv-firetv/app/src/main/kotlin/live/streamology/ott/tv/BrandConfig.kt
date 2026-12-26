@@ -6,7 +6,7 @@ object BrandConfig {
     const val BASE_URL = "https://proxy.example.com"
     const val TIMEOUT_SECONDS = 15L
     const val VERSION_NAME = "0.1.0"
-    const val CONTRACT_VERSION = "0.1.0-proposed"
+    const val CONTRACT_VERSION = "0.2.0-proposed"
     const val SUPPORT_URL = "https://example.com/support"
     const val DIAGNOSTICS_DEFAULT = false
     const val FEATURE_LIVE_STREAMS = true

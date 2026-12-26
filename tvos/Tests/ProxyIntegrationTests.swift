@@ -78,9 +78,30 @@ final class ProxyIntegrationTests: XCTestCase {
         MockProxy.routes["GET /streams/demo-fountain"] = .init(status: 200, fixture: "stream-detail")
         let stream = try await makeClient().stream(name: "demo-fountain")
         XCTAssertEqual(stream.playbackURL?.absoluteString, "https://media.example.com/demo-fountain/index.ll.m3u8")
-        XCTAssertEqual(stream.urls?.hls?.lastPathComponent, "index.m3u8")
-        XCTAssertNil(stream.urls?.dvr)
+        XCTAssertEqual(stream.urls.hls?.lastPathComponent, "index.m3u8")
+        XCTAssertNil(stream.urls.dvr)
         XCTAssertFalse(stream.isOffline)
+    }
+
+    func testStreamStatusesSendNamesAndDecode() async throws {
+        MockProxy.routes["GET /streams/status"] = .init(status: 200, fixture: "streams-status")
+        let statuses = try await makeClient().streamStatuses(names: ["demo-fountain", "demo-harbor"])
+        let query = URLComponents(url: try XCTUnwrap(MockProxy.requests.first?.url), resolvingAgainstBaseURL: false)?.queryItems
+        XCTAssertEqual(query?.filter { $0.name == "names[]" }.compactMap(\.value), ["demo-fountain", "demo-harbor"])
+        XCTAssertEqual(statuses.count, 2)
+    }
+
+    func testClipSearchUsesSearchParameter() async throws {
+        MockProxy.routes["GET /clips"] = .init(status: 200, fixture: "clips-list")
+        _ = try await makeClient().listClips(search: "goal")
+        let query = URLComponents(url: try XCTUnwrap(MockProxy.requests.first?.url), resolvingAgainstBaseURL: false)?.queryItems
+        XCTAssertEqual(query?.first { $0.name == "search" }?.value, "goal")
+    }
+
+    func testPlayerConfigDecodes() async throws {
+        MockProxy.routes["GET /player-config"] = .init(status: 200, fixture: "player-config")
+        let config = try await makeClient().playerConfig()
+        XCTAssertEqual(config.player.name, "Lobby display")
     }
 
     func testClipMediaParsesSignedURLs() async throws {

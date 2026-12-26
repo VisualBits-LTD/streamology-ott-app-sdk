@@ -1,6 +1,7 @@
 package com.streamology.ott.client
 
 import com.streamology.ott.generated.api.ClipsApi
+import com.streamology.ott.generated.api.PlayersApi
 import com.streamology.ott.generated.api.StreamsApi
 import com.streamology.ott.generated.infrastructure.ClientException
 import com.streamology.ott.generated.infrastructure.ClientError
@@ -9,8 +10,10 @@ import com.streamology.ott.generated.infrastructure.ServerException
 import com.streamology.ott.generated.model.Clip
 import com.streamology.ott.generated.model.ClipList
 import com.streamology.ott.generated.model.ClipMedia
+import com.streamology.ott.generated.model.PlayerConfigDocument
 import com.streamology.ott.generated.model.Stream
 import com.streamology.ott.generated.model.StreamList
+import com.streamology.ott.generated.model.StreamStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -59,7 +62,25 @@ data class ClipQuery(
     val tags: List<String>? = null,
     val matchAnyTag: Boolean = false,
     val search: String? = null,
+    val sort: ClipsApi.SortListClips? = null,
+    val from: String? = null,
+    val to: String? = null,
+    val status: ClipsApi.StatusListClips? = null,
+    val includeDrafts: Boolean = false,
     val includeMedia: Boolean = false,
+)
+
+/** Optional `GET /streams` filters, passed through unchanged. */
+data class StreamQuery(
+    val page: Int? = null,
+    val results: Int? = null,
+    val tag: String? = null,
+    val search: String? = null,
+    val sort: StreamsApi.SortListStreams? = null,
+    val enabled: Boolean? = null,
+    val location: Int? = null,
+    val region: String? = null,
+    val bbox: String? = null,
 )
 
 /**
@@ -91,6 +112,7 @@ class StreamologyClient(private val config: ClientConfig, httpClient: OkHttpClie
 
     private val streams = StreamsApi(baseUrl, http)
     private val clips = ClipsApi(baseUrl, http)
+    private val players = PlayersApi(baseUrl, http)
 
     suspend fun login(username: String, password: String): LoginResponse = withContext(Dispatchers.IO) {
         val body = json.encodeToString(LoginRequest.serializer(), LoginRequest(username, password))
@@ -119,15 +141,32 @@ class StreamologyClient(private val config: ClientConfig, httpClient: OkHttpClie
         page: Int? = null, results: Int? = null, tag: String? = null, search: String? = null,
     ): StreamList = call { streams.listStreams(page = page, results = results, tag = tag, tags = null, tagMatch = null, search = search) }
 
+    suspend fun listStreams(query: StreamQuery): StreamList = call {
+        streams.listStreams(
+            page = query.page, results = query.results, tag = query.tag, tags = null, tagMatch = null,
+            search = query.search, sort = query.sort, enabled = query.enabled, location = query.location,
+            region = query.region, bbox = query.bbox,
+        )
+    }
+
     suspend fun getStream(name: String): Stream = call { streams.getStream(name).data }
+
+    /** Live status of up to 100 distinct stream names; names that are not project streams are omitted. */
+    suspend fun getStreamsStatus(names: Set<String>): List<StreamStatus> = call { streams.getStreamsStatus(names).data }
+
+    suspend fun getStreamStatus(name: String): StreamStatus = call { streams.getStreamStatus(name).data }
+
+    /** Remote configuration of the player the viewer's proxy app token is bound to. */
+    suspend fun getPlayerConfig(): PlayerConfigDocument = call { players.getPlayerConfig().data }
 
     suspend fun listClips(query: ClipQuery = ClipQuery()): ClipList = call {
         clips.listClips(
             page = query.page, results = query.results, stream = query.stream, tag = query.tag,
             tags = query.tags,
             tagMatch = if (query.tags != null && query.matchAnyTag) ClipsApi.TagMatchListClips.ANY else null,
-            q = query.search,
-            include = if (query.includeMedia) ClipsApi.IncludeListClips.MEDIA else null,
+            search = query.search, sort = query.sort, from = query.from, to = query.to, status = query.status,
+            include = listOfNotNull("drafts".takeIf { query.includeDrafts }, "media".takeIf { query.includeMedia })
+                .takeIf { it.isNotEmpty() }?.joinToString(","),
         )
     }
 

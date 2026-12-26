@@ -22,6 +22,9 @@ let ipCounter = 0;
 function defaultFixture(url: URL): string {
   const p = url.pathname.replace("/api/v2", "");
   if (p === "/streams") return "streams-list.json";
+  if (p === "/streams/status") return "streams-status.json";
+  if (p.endsWith("/status")) return "stream-status.json";
+  if (p === "/player-config") return "player-config.json";
   if (p.startsWith("/streams/")) return "stream-detail.json";
   if (p.endsWith("/media")) return "clip-media.json";
   if (p.startsWith("/clips/")) return "clip-detail.json";
@@ -153,7 +156,7 @@ describe("additional contract checks", () => {
 
   it("returns 405 with Allow: GET for write methods on every route", async () => {
     stubUpstream();
-    for (const path of ["/streams", "/streams/demo", "/clips", "/clips/1", "/clips/1/media"]) {
+    for (const path of ["/streams", "/streams/demo", "/clips", "/clips/1", "/clips/1/media", "/streams/status", "/streams/demo/status", "/player-config"]) {
       for (const m of ["POST", "PUT", "PATCH", "DELETE"]) {
         const res = await call(m, path, { headers: await bearer() });
         expect(res.status).toBe(405);
@@ -165,7 +168,7 @@ describe("additional contract checks", () => {
 
   it("rejects traversal, encoded slashes and non-digit clip ids", async () => {
     stubUpstream();
-    for (const path of ["/clips/abc", "/streams/a%2Fb", "/streams/%2e%2e%2fclips", "/clips/1/extra", "/api/v2/clips"]) {
+    for (const path of ["/clips/abc", "/streams/a%2Fb", "/streams/%2e%2e%2fclips", "/clips/1/extra", "/api/v2/clips", "/streams/a/status/x", "/streams/a%2Fb/status", "/player-config/x"]) {
       const res = await call("GET", path, { headers: await bearer() });
       expect(res.status).toBe(404);
     }
