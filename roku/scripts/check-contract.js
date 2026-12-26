@@ -38,7 +38,7 @@ for (const [name, fields] of Object.entries(required)) {
     errors.push(`${name} required fields differ: contract=${want.join(',')} client=${fields.join(',')}`);
   }
 }
-for (const name of ['Pagination', 'PlaybackUrls', 'Stream', 'ClipStreamRef', 'ClipMedia', 'Clip']) {
+for (const name of ['Pagination', 'PlaybackUrls', 'Stream', 'StreamStatus', 'ClipStreamRef', 'ClipMedia', 'Clip', 'PlayerConfigDocument']) {
   if (!required[name]) errors.push(`client has no required list for ${name}`);
 }
 const codes = block('problemCodes') || [];

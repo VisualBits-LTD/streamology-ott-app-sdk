@@ -46,7 +46,7 @@ Edit **`ios/app.config.json`** (copy `examples/config/ios.app.config.json`; sche
 ## Product behavior and known gaps
 
 - Home: live streams rail, latest clips, media files (clips with no stream), and one rail per most-used clip tag (`tags` are ids; the contract has no tag-name endpoint, so titles read `Tag <id>`; "See all" uses `tags[]=<id>`). Search: debounced text (`q`/`search`) plus a tag slug/name filter, paged.
-- Live status is not in API v2; the stream detail plays `urls.hls` (falls back to `hls_low_latency`) and shows player errors.
+- Live status is not in the stream document (`streamStatuses(names:)` reads it); the stream detail plays `urls.hls` (falls back to `hls_low_latency`) and shows player errors.
 - Clip playback fetches fresh signed URLs from `/clips/{id}/media` on demand and again on retry. No thumbnails in lists (would need a media call per clip).
 - Player: `AVPlayerViewController`, PiP and rotation enabled (Info.plist `UIBackgroundModes=audio`).
 

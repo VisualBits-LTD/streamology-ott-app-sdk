@@ -15,7 +15,7 @@ final class ClipListViewModel: ObservableObject {
         do {
             let q = query.trimmingCharacters(in: .whitespaces)
             let t = tag.trimmingCharacters(in: .whitespaces)
-            let list = try await client.clips(tag: t.isEmpty ? nil : t, query: q.isEmpty ? nil : q, page: page, results: 25)
+            let list = try await client.clips(tag: t.isEmpty ? nil : t, search: q.isEmpty ? nil : q, page: page, results: 25)
             var items = list.data
             if !reset, case .loaded(let existing) = state { items = existing + items }
             state = .loaded(items)

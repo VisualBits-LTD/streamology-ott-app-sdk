@@ -23,10 +23,9 @@ public struct Stream: Sendable, Codable, JSONEncodable, Hashable {
     /** Tag ids. */
     public private(set) var tags: [Int]
     public private(set) var configVersion: Int
-    /** Public playback URLs. Present on detail. */
-    public private(set) var urls: PlaybackUrls?
+    public private(set) var urls: PlaybackUrls
 
-    public init(id: Int, name: String, title: String, type: String, isManaged: Bool, enabled: Bool, onDemand: Bool, region: String?, locationId: Int?, latitude: Double?, longitude: Double?, tags: [Int], configVersion: Int, urls: PlaybackUrls? = nil) {
+    public init(id: Int, name: String, title: String, type: String, isManaged: Bool, enabled: Bool, onDemand: Bool, region: String?, locationId: Int?, latitude: Double?, longitude: Double?, tags: [Int], configVersion: Int, urls: PlaybackUrls) {
         self.id = id
         self.name = name
         self.title = title
@@ -77,7 +76,7 @@ public struct Stream: Sendable, Codable, JSONEncodable, Hashable {
         try container.encode(longitude, forKey: .longitude)
         try container.encode(tags, forKey: .tags)
         try container.encode(configVersion, forKey: .configVersion)
-        try container.encodeIfPresent(urls, forKey: .urls)
+        try container.encode(urls, forKey: .urls)
     }
 }
 

@@ -67,11 +67,16 @@ class ApiClient
 
     ' ---- Streams -------------------------------------------------------------
 
-    ' opts: page, results, tag, tags (array), tagMatch ("all"|"any"), search
+    ' opts: page, results, tag, tags (array), tagMatch ("all"|"any"), search, sort, enabled, location, region, bbox
     function listStreams(opts = {} as object) as object
         q = Api_pageQuery(opts)
         Api_addTagQuery(q, opts)
         Api_addIf(q, "search", opts.search)
+        Api_addIf(q, "sort", opts.sort)
+        Api_addIf(q, "enabled", opts.enabled)
+        Api_addIf(q, "location", opts.location)
+        Api_addIf(q, "region", opts.region)
+        Api_addIf(q, "bbox", opts.bbox)
         r = m.get("/streams", q)
         if not r.ok then return r
         return m.checkList(r, "/streams", "Stream")
@@ -85,14 +90,54 @@ class ApiClient
         return m.checkEnvelope(r, "/streams/{name}", "Stream")
     end function
 
+    ' Live status of up to 100 distinct stream names (array of strings); names that are not project streams are omitted.
+    function getStreamsStatus(names as object) as object
+        q = []
+        for each n in names
+            q.Push({ k: "names[]", v: n })
+        end for
+        r = m.get("/streams/status", q)
+        if not r.ok then return r
+        d = r.data
+        if type(d) <> "roAssociativeArray" or type(d.data) <> "roArray" then
+            return Api_fail(Api_validationError("/streams/status", "expected { data: [] }"))
+        end if
+        for each item in d.data
+            msg = Api_missingKeys(item, "StreamStatus")
+            if msg <> "" then return Api_fail(Api_validationError("/streams/status", "StreamStatus: " + msg))
+        end for
+        return r
+    end function
+
+    function getStreamStatus(name as string) as object
+        p = Api_pathParam(name, "name")
+        if p.error <> invalid then return Api_fail(p.error)
+        r = m.get("/streams/" + p.value + "/status", [])
+        if not r.ok then return r
+        return m.checkEnvelope(r, "/streams/{name}/status", "StreamStatus")
+    end function
+
+    ' ---- Players -------------------------------------------------------------
+
+    ' Remote configuration of the player the proxy's app token is bound to.
+    function getPlayerConfig() as object
+        r = m.get("/player-config", [])
+        if not r.ok then return r
+        return m.checkEnvelope(r, "/player-config", "PlayerConfigDocument")
+    end function
+
     ' ---- Clips ---------------------------------------------------------------
 
-    ' opts: page, results, stream, tag, tags, tagMatch, q, include ("media")
+    ' opts: page, results, stream, tag, tags, tagMatch, search, sort, from, to, status, include (comma-separated "drafts", "media")
     function listClips(opts = {} as object) as object
         q = Api_pageQuery(opts)
         Api_addIf(q, "stream", opts.stream)
         Api_addTagQuery(q, opts)
-        Api_addIf(q, "q", opts.q)
+        Api_addIf(q, "search", opts.search)
+        Api_addIf(q, "sort", opts.sort)
+        Api_addIf(q, "from", opts.from)
+        Api_addIf(q, "to", opts.to)
+        Api_addIf(q, "status", opts.status)
         Api_addIf(q, "include", opts.include)
         r = m.get("/clips", q)
         if not r.ok then return r
@@ -318,6 +363,8 @@ sub Api_addIf(q as object, key as string, value as dynamic)
     if OttIsString(value) then
         if value = "" then return
         q.Push({ k: key, v: value })
+    else if type(value) = "Boolean" or type(value) = "roBoolean" then
+        if value then q.Push({ k: key, v: "true" }) else q.Push({ k: key, v: "false" })
     else
         q.Push({ k: key, v: Str(value).Trim() })
     end if

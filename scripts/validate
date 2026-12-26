@@ -154,6 +154,9 @@ def check_fixtures():
         "clips-list-tag-news.json": ("ClipList", "Clip"),
         "clip-detail.json": ("ClipEnvelope", "Clip"),
         "clip-media.json": ("ClipMediaEnvelope", "ClipMedia"),
+        "streams-status.json": ("StreamStatusList", "StreamStatus"),
+        "stream-status.json": ("StreamStatusEnvelope", "StreamStatus"),
+        "player-config.json": ("PlayerConfigEnvelope", "PlayerConfigDocument"),
     }
     errs = []
     for name, (top, item) in pairs.items():

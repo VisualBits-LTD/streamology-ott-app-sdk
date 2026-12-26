@@ -7,31 +7,41 @@
 
 import Foundation
 
+/** Public URLs, null until a server is assigned. List items carry only &#x60;thumbnail&#x60; and &#x60;dvr_thumbnail&#x60;; the detail read adds &#x60;hls&#x60;, &#x60;hls_low_latency&#x60; and &#x60;dvr&#x60; (&#x60;dvr&#x60; is null when the effective DVR retention is 0). URLs of syndicated streams carry the &#x60;subscriber_project_id&#x60; attribution.  */
 public struct PlaybackUrls: Sendable, Codable, JSONEncodable, Hashable {
 
     public private(set) var hls: String?
     public private(set) var hlsLowLatency: String?
     public private(set) var dvr: String?
+    public private(set) var thumbnail: String?
+    /** Template with a literal `{timestamp}` placeholder; null without retained DVR. */
+    public private(set) var dvrThumbnail: String?
 
-    public init(hls: String?, hlsLowLatency: String?, dvr: String?) {
+    public init(hls: String? = nil, hlsLowLatency: String? = nil, dvr: String? = nil, thumbnail: String?, dvrThumbnail: String?) {
         self.hls = hls
         self.hlsLowLatency = hlsLowLatency
         self.dvr = dvr
+        self.thumbnail = thumbnail
+        self.dvrThumbnail = dvrThumbnail
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case hls
         case hlsLowLatency = "hls_low_latency"
         case dvr
+        case thumbnail
+        case dvrThumbnail = "dvr_thumbnail"
     }
 
     // Encodable protocol methods
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(hls, forKey: .hls)
-        try container.encode(hlsLowLatency, forKey: .hlsLowLatency)
-        try container.encode(dvr, forKey: .dvr)
+        try container.encodeIfPresent(hls, forKey: .hls)
+        try container.encodeIfPresent(hlsLowLatency, forKey: .hlsLowLatency)
+        try container.encodeIfPresent(dvr, forKey: .dvr)
+        try container.encode(thumbnail, forKey: .thumbnail)
+        try container.encode(dvrThumbnail, forKey: .dvrThumbnail)
     }
 }
 

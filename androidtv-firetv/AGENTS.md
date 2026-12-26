@@ -54,7 +54,7 @@ Heavy builds: the Makefile already runs Gradle under `nice -n 19`.
 ## Architecture notes
 
 - `baseUrl` is the proxy (HTTPS only; `allowInsecureHttp` exists for tests only). The app never holds the app token: `OttApplication` supplies the **viewer** token from `SessionStore` (Keystore-backed `EncryptedSharedPreferences`), obtained through proxy `POST /auth/login`.
-- API v2 has no live-status field. A stream is playable when `enabled` and an HLS URL exists; a playable live manifest that fails with an HTTP error is shown as "stream offline", distinct from the network-offline state.
+- Stream documents have no live-status field (read `getStreamsStatus`). A stream is playable when `enabled` and an HLS URL exists; a playable live manifest that fails with an HTTP error is shown as "stream offline", distinct from the network-offline state.
 - Contract limits worth knowing: there is no tags endpoint, so tag rails are titled by tag id (rails group the first 100 clips; opening a tag filters with `tag=<id>`). There is no separate media-files endpoint, so imported clips (no source stream) form the "Media files" rail. Replace these once Streamology publishes richer routes.
 - Clip rails use `include=media` for thumbnails; signed URLs expire, so playback fetches `/clips/{id}/media` at play time.
 

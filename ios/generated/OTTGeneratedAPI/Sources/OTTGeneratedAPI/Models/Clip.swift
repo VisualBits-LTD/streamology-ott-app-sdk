@@ -33,16 +33,18 @@ public struct Clip: Sendable, Codable, JSONEncodable, Hashable {
     /** Tag ids. */
     public private(set) var tags: [Int]
     public private(set) var status: Status
-    /** Sanitized code, present on failed. */
+    /** Sanitized code, set on failed. */
     public private(set) var statusDetail: String?
     public private(set) var size: Int?
     public private(set) var createdBy: Int?
     public private(set) var createdAt: Date?
     public private(set) var updatedAt: Date?
+    /** Single-clip document only. Null until the pipeline delivers one. */
+    public private(set) var transcript: ClipTranscript?
     /** Only with include=media. */
     public private(set) var media: ClipMedia?
 
-    public init(id: Int, name: String, description: String? = nil, stream: ClipStreamRef?, start: Date, end: Date, duration: Int, timelapse: Int? = nil, restricted: Bool, draft: Bool, thumbnailTime: Date? = nil, thumbnailCustom: Bool? = nil, tags: [Int], status: Status, statusDetail: String? = nil, size: Int? = nil, createdBy: Int? = nil, createdAt: Date? = nil, updatedAt: Date? = nil, media: ClipMedia? = nil) {
+    public init(id: Int, name: String, description: String? = nil, stream: ClipStreamRef?, start: Date, end: Date, duration: Int, timelapse: Int? = nil, restricted: Bool, draft: Bool, thumbnailTime: Date? = nil, thumbnailCustom: Bool? = nil, tags: [Int], status: Status, statusDetail: String? = nil, size: Int? = nil, createdBy: Int? = nil, createdAt: Date? = nil, updatedAt: Date? = nil, transcript: ClipTranscript? = nil, media: ClipMedia? = nil) {
         self.id = id
         self.name = name
         self.description = description
@@ -62,6 +64,7 @@ public struct Clip: Sendable, Codable, JSONEncodable, Hashable {
         self.createdBy = createdBy
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.transcript = transcript
         self.media = media
     }
 
@@ -85,6 +88,7 @@ public struct Clip: Sendable, Codable, JSONEncodable, Hashable {
         case createdBy = "created_by"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
+        case transcript
         case media
     }
 
@@ -111,6 +115,7 @@ public struct Clip: Sendable, Codable, JSONEncodable, Hashable {
         try container.encodeIfPresent(createdBy, forKey: .createdBy)
         try container.encodeIfPresent(createdAt, forKey: .createdAt)
         try container.encodeIfPresent(updatedAt, forKey: .updatedAt)
+        try container.encodeIfPresent(transcript, forKey: .transcript)
         try container.encodeIfPresent(media, forKey: .media)
     }
 }

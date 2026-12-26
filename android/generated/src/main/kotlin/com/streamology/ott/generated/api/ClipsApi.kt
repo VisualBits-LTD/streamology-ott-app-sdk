@@ -53,7 +53,7 @@ class ClipsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * Clip detail
-     * 
+     * Adds &#x60;transcript&#x60; (null until the pipeline delivers one) to the list item fields.
      * @param id 
      * @return ClipEnvelope
      * @throws IllegalStateException If the request is not correctly configured
@@ -84,7 +84,7 @@ class ClipsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * Clip detail
-     * 
+     * Adds &#x60;transcript&#x60; (null until the pipeline delivers one) to the list item fields.
      * @param id 
      * @return ApiResponse<ClipEnvelope?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -211,10 +211,31 @@ class ClipsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
      }
 
     /**
-     * enum for parameter include
+     * enum for parameter sort
      */
-     enum class IncludeListClips(val value: kotlin.String) {
-         @SerialName(value = "media") MEDIA("media");
+     enum class SortListClips(val value: kotlin.String) {
+         @SerialName(value = "date") DATE("date"),
+         @SerialName(value = "-date") MINUS_DATE("-date");
+
+        /**
+         * Override [toString()] to avoid using the enum variable name as the value, and instead use
+         * the actual value defined in the API spec file.
+         *
+         * This solves a problem when the variable name and its value are different, and ensures that
+         * the client sends the correct enum values to the server always.
+         */
+        override fun toString(): kotlin.String = "$value"
+     }
+
+    /**
+     * enum for parameter status
+     */
+     enum class StatusListClips(val value: kotlin.String) {
+         @SerialName(value = "draft") DRAFT("draft"),
+         @SerialName(value = "pending") PENDING("pending"),
+         @SerialName(value = "processing") PROCESSING("processing"),
+         @SerialName(value = "completed") COMPLETED("completed"),
+         @SerialName(value = "failed") FAILED("failed");
 
         /**
          * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -228,15 +249,19 @@ class ClipsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * List clips
-     * Requires clip_read. Filters are AND-ed. Ordered by start descending. Drafts are hidden by default. Restricted clips appear only for tokens with clip_restricted. 
+     * Requires clip_read. Filters are AND-ed. Newest first by default (&#x60;sort&#x3D;-date&#x60;). Drafts are hidden unless &#x60;include&#x3D;drafts&#x60;. Restricted clips appear only for tokens with clip_restricted. 
      * @param page  (optional, default to 1)
      * @param results Page size. (optional)
      * @param stream Stream name. (optional)
      * @param tag A single tag slug or name. (optional)
      * @param tags Tag ids, slugs or names (max 20). (optional)
      * @param tagMatch all (default) requires every tag; any requires at least one. (optional, default to all)
-     * @param q Match on clip name or description. (optional)
-     * @param include Pass &#x60;media&#x60; to embed signed media URLs (response is then not cached). (optional)
+     * @param search Case-insensitive, 3 to 255 characters; matches the start of the clip name, anywhere in the description, and whole words or \&quot;quoted phrases\&quot; spoken in the clip (&#x60;-word&#x60; excludes).  (optional)
+     * @param sort Sort by start; prefix with &#x60;-&#x60; for descending. Default &#x60;-date&#x60;. (optional)
+     * @param from Clips starting at or after this instant (ISO date or date-time). (optional)
+     * @param to Clips starting before this instant (ISO date or date-time). (optional)
+     * @param status  (optional)
+     * @param include Comma-separated &#x60;drafts&#x60;, &#x60;media&#x60;. &#x60;media&#x60; embeds signed media URLs (the response is then not cached). (optional)
      * @return ClipList
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -246,8 +271,8 @@ class ClipsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    suspend fun listClips(page: kotlin.Int? = 1, results: kotlin.Int? = null, stream: kotlin.String? = null, tag: kotlin.String? = null, tags: kotlin.collections.List<kotlin.String>? = null, tagMatch: TagMatchListClips? = TagMatchListClips.ALL, q: kotlin.String? = null, include: IncludeListClips? = null) : ClipList = withContext(Dispatchers.IO) {
-        val localVarResponse = listClipsWithHttpInfo(page = page, results = results, stream = stream, tag = tag, tags = tags, tagMatch = tagMatch, q = q, include = include)
+    suspend fun listClips(page: kotlin.Int? = 1, results: kotlin.Int? = null, stream: kotlin.String? = null, tag: kotlin.String? = null, tags: kotlin.collections.List<kotlin.String>? = null, tagMatch: TagMatchListClips? = TagMatchListClips.ALL, search: kotlin.String? = null, sort: SortListClips? = null, from: kotlin.String? = null, to: kotlin.String? = null, status: StatusListClips? = null, include: kotlin.String? = null) : ClipList = withContext(Dispatchers.IO) {
+        val localVarResponse = listClipsWithHttpInfo(page = page, results = results, stream = stream, tag = tag, tags = tags, tagMatch = tagMatch, search = search, sort = sort, from = from, to = to, status = status, include = include)
 
         return@withContext when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as ClipList
@@ -266,23 +291,27 @@ class ClipsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * List clips
-     * Requires clip_read. Filters are AND-ed. Ordered by start descending. Drafts are hidden by default. Restricted clips appear only for tokens with clip_restricted. 
+     * Requires clip_read. Filters are AND-ed. Newest first by default (&#x60;sort&#x3D;-date&#x60;). Drafts are hidden unless &#x60;include&#x3D;drafts&#x60;. Restricted clips appear only for tokens with clip_restricted. 
      * @param page  (optional, default to 1)
      * @param results Page size. (optional)
      * @param stream Stream name. (optional)
      * @param tag A single tag slug or name. (optional)
      * @param tags Tag ids, slugs or names (max 20). (optional)
      * @param tagMatch all (default) requires every tag; any requires at least one. (optional, default to all)
-     * @param q Match on clip name or description. (optional)
-     * @param include Pass &#x60;media&#x60; to embed signed media URLs (response is then not cached). (optional)
+     * @param search Case-insensitive, 3 to 255 characters; matches the start of the clip name, anywhere in the description, and whole words or \&quot;quoted phrases\&quot; spoken in the clip (&#x60;-word&#x60; excludes).  (optional)
+     * @param sort Sort by start; prefix with &#x60;-&#x60; for descending. Default &#x60;-date&#x60;. (optional)
+     * @param from Clips starting at or after this instant (ISO date or date-time). (optional)
+     * @param to Clips starting before this instant (ISO date or date-time). (optional)
+     * @param status  (optional)
+     * @param include Comma-separated &#x60;drafts&#x60;, &#x60;media&#x60;. &#x60;media&#x60; embeds signed media URLs (the response is then not cached). (optional)
      * @return ApiResponse<ClipList?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    suspend fun listClipsWithHttpInfo(page: kotlin.Int?, results: kotlin.Int?, stream: kotlin.String?, tag: kotlin.String?, tags: kotlin.collections.List<kotlin.String>?, tagMatch: TagMatchListClips?, q: kotlin.String?, include: IncludeListClips?) : ApiResponse<ClipList?> = withContext(Dispatchers.IO) {
-        val localVariableConfig = listClipsRequestConfig(page = page, results = results, stream = stream, tag = tag, tags = tags, tagMatch = tagMatch, q = q, include = include)
+    suspend fun listClipsWithHttpInfo(page: kotlin.Int?, results: kotlin.Int?, stream: kotlin.String?, tag: kotlin.String?, tags: kotlin.collections.List<kotlin.String>?, tagMatch: TagMatchListClips?, search: kotlin.String?, sort: SortListClips?, from: kotlin.String?, to: kotlin.String?, status: StatusListClips?, include: kotlin.String?) : ApiResponse<ClipList?> = withContext(Dispatchers.IO) {
+        val localVariableConfig = listClipsRequestConfig(page = page, results = results, stream = stream, tag = tag, tags = tags, tagMatch = tagMatch, search = search, sort = sort, from = from, to = to, status = status, include = include)
 
         return@withContext request<Unit, ClipList>(
             localVariableConfig
@@ -298,11 +327,15 @@ class ClipsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
      * @param tag A single tag slug or name. (optional)
      * @param tags Tag ids, slugs or names (max 20). (optional)
      * @param tagMatch all (default) requires every tag; any requires at least one. (optional, default to all)
-     * @param q Match on clip name or description. (optional)
-     * @param include Pass &#x60;media&#x60; to embed signed media URLs (response is then not cached). (optional)
+     * @param search Case-insensitive, 3 to 255 characters; matches the start of the clip name, anywhere in the description, and whole words or \&quot;quoted phrases\&quot; spoken in the clip (&#x60;-word&#x60; excludes).  (optional)
+     * @param sort Sort by start; prefix with &#x60;-&#x60; for descending. Default &#x60;-date&#x60;. (optional)
+     * @param from Clips starting at or after this instant (ISO date or date-time). (optional)
+     * @param to Clips starting before this instant (ISO date or date-time). (optional)
+     * @param status  (optional)
+     * @param include Comma-separated &#x60;drafts&#x60;, &#x60;media&#x60;. &#x60;media&#x60; embeds signed media URLs (the response is then not cached). (optional)
      * @return RequestConfig
      */
-    fun listClipsRequestConfig(page: kotlin.Int?, results: kotlin.Int?, stream: kotlin.String?, tag: kotlin.String?, tags: kotlin.collections.List<kotlin.String>?, tagMatch: TagMatchListClips?, q: kotlin.String?, include: IncludeListClips?) : RequestConfig<Unit> {
+    fun listClipsRequestConfig(page: kotlin.Int?, results: kotlin.Int?, stream: kotlin.String?, tag: kotlin.String?, tags: kotlin.collections.List<kotlin.String>?, tagMatch: TagMatchListClips?, search: kotlin.String?, sort: SortListClips?, from: kotlin.String?, to: kotlin.String?, status: StatusListClips?, include: kotlin.String?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
@@ -324,11 +357,23 @@ class ClipsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
                 if (tagMatch != null) {
                     put("tag_match", listOf(tagMatch.value))
                 }
-                if (q != null) {
-                    put("q", listOf(q.toString()))
+                if (search != null) {
+                    put("search", listOf(search.toString()))
+                }
+                if (sort != null) {
+                    put("sort", listOf(sort.value))
+                }
+                if (from != null) {
+                    put("from", listOf(from.toString()))
+                }
+                if (to != null) {
+                    put("to", listOf(to.toString()))
+                }
+                if (status != null) {
+                    put("status", listOf(status.value))
                 }
                 if (include != null) {
-                    put("include", listOf(include.value))
+                    put("include", listOf(include.toString()))
                 }
             }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()

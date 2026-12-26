@@ -132,7 +132,7 @@ function SearchItems(client as object, query as string, features as object) as o
         end for
     end if
     if features.clips then
-        r = client.listClips({ q: query, results: 25, include: "media" })
+        r = client.listClips({ search: query, results: 25, include: "media" })
         if not r.ok then return r
         for each c in r.data.data
             items.Push(ClipItem(c))

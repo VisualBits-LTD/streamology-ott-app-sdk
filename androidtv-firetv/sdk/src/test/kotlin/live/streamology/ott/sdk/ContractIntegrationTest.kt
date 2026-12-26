@@ -102,6 +102,31 @@ class ContractIntegrationTest {
         assertEquals("https://media.example.com/demo-fountain/index.m3u8", stream.playbackUrl())
     }
 
+    @Test fun streamStatusSendsBracketedNamesAndParses() {
+        server.enqueue(json(fixture("streams-status.json")))
+        val status = client().getStreamsStatus(setOf("demo-fountain", "demo-harbor"))
+
+        val url = server.takeRequest().requestUrl!!
+        assertEquals("/streams/status", url.encodedPath)
+        assertEquals(listOf("demo-fountain", "demo-harbor"), url.queryParameterValues("names[]"))
+        assertEquals(2, status.size)
+    }
+
+    @Test fun clipSearchUsesSearchParameter() {
+        server.enqueue(json(fixture("clips-list.json")))
+        client().listClips(search = "goal")
+
+        assertEquals("goal", server.takeRequest().requestUrl!!.queryParameter("search"))
+    }
+
+    @Test fun playerConfigParses() {
+        server.enqueue(json(fixture("player-config.json")))
+        val doc = client().getPlayerConfig()
+
+        assertEquals("/player-config", server.takeRequest().path)
+        assertEquals("Lobby display", doc.player.name)
+    }
+
     @Test fun clipMediaYieldsSignedVideoUrl() {
         server.enqueue(json(fixture("clip-media.json")))
         val media = client().getClipMedia(812)

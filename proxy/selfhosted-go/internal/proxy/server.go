@@ -141,8 +141,9 @@ func allowed(path string) (bool, string) {
 	seg := strings.Split(strings.TrimPrefix(path, "/"), "/")
 	safe := func(v string) bool { return v != "." && v != ".." && nameSeg.MatchString(v) }
 	switch {
-	case len(seg) == 1 && (seg[0] == "streams" || seg[0] == "clips"):
+	case len(seg) == 1 && (seg[0] == "streams" || seg[0] == "clips" || seg[0] == "player-config"):
 	case len(seg) == 2 && seg[0] == "streams" && safe(seg[1]):
+	case len(seg) == 3 && seg[0] == "streams" && safe(seg[1]) && seg[2] == "status":
 	case len(seg) == 2 && seg[0] == "clips" && idSeg.MatchString(seg[1]):
 	case len(seg) == 3 && seg[0] == "clips" && idSeg.MatchString(seg[1]) && seg[2] == "media":
 	default:

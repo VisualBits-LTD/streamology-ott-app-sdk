@@ -30,7 +30,13 @@ Every failure surfaces as exactly one of three types, each with a stable machine
 ## Tag filters
 - Clips are organized by tags (ids; the contract has no tag-name endpoint, so default rail titles read `Tag <id>`).
 - Query parameters pass through the proxy unchanged: `tag=<id>` (single), `tags[]=<id>` repeated, and `tag_match=all|any` (default `all`; send `any` only with `tags[]`).
-- Other list parameters: `page`, `results`, `stream`, `q` (search), `include=media` (never cached by the proxy).
+- Other list parameters: `page`, `results`, `stream`, `search`, `sort`, `from`, `to`, `status`, `include` (comma-separated `drafts`, `media`; `include=media` is never cached by the proxy). `search` needs 3 to 255 characters.
+- Stream lists also take `search`, `sort`, `enabled`, `location`, `region`, `bbox`.
+
+## Live status and player config
+- Live status is a separate, short-lived read: `GET /streams/status?names[]=a&names[]=b` (1 to 100 names) or `GET /streams/{name}/status`. The SDK sends what the app asks for; deciding which names to poll and how to treat `stale` is app logic.
+- `GET /player-config` returns the remote configuration of the player the proxy's app token is bound to (404 `not_found` otherwise). The SDK returns the document as is; the app applies it.
+- Stream `urls` are used as given (URLs of syndicated streams carry `subscriber_project_id`); `urls.dvr_thumbnail` is a template with a literal `{timestamp}`.
 
 ## Media
 - Playback URLs come from `GET /clips/{id}/media` and are signed and expiring: fetch again after `expiresAt`, never persist them.

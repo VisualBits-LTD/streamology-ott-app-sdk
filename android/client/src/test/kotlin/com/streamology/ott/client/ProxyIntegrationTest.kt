@@ -102,7 +102,27 @@ class ProxyIntegrationTest {
         val playback = stream.playback()
         assertTrue(playback is StreamPlayback.Playable)
         assertEquals("https://media.example.com/demo-fountain/index.m3u8", (playback as StreamPlayback.Playable).hlsUrl)
-        assertNull(stream.urls?.dvr)
+        assertNull(stream.urls.dvr)
+    }
+
+    @Test fun streamStatus_bulkAndSingle_passNamesThrough() = runBlocking {
+        val c = signedIn()
+        val bulk = c.getStreamsStatus(setOf("demo-fountain", "demo-harbor"))
+        val path = java.net.URLDecoder.decode(proxy.server.takeRequest().path!!, "UTF-8")
+        assertTrue(path, path.startsWith("/streams/status?") && path.contains("names[]=demo-fountain") && path.contains("names[]=demo-harbor"))
+        assertEquals(2, bulk.size)
+        assertEquals("demo-fountain", c.getStreamStatus("demo-fountain").name)
+    }
+
+    @Test fun clipSearch_usesSearchParameter() = runBlocking {
+        signedIn().listClips(ClipQuery(search = "goal"))
+        assertEquals("/clips?search=goal", proxy.server.takeRequest().path)
+    }
+
+    @Test fun playerConfig_returnsDocument() = runBlocking {
+        val doc = signedIn().getPlayerConfig()
+        assertEquals("/player-config", proxy.server.takeRequest().path)
+        assertEquals("Lobby display", doc.player.name)
     }
 
     @Test fun clipDetailAndMedia_giveSignedPlaybackUrl() = runBlocking {

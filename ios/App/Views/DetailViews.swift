@@ -92,7 +92,7 @@ struct StreamDetailView: View {
     }
 
     private func playbackURL(_ s: OTTStream) -> URL? {
-        (s.urls?.hls ?? s.urls?.hlsLowLatency).flatMap(URL.init(string:))
+        (s.urls.hls ?? s.urls.hlsLowLatency).flatMap(URL.init(string:))
     }
 
     private func load() async {

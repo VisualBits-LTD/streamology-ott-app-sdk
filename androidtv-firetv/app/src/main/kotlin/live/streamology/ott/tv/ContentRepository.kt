@@ -80,7 +80,7 @@ fun StreamologyClient.search(query: String): List<Tile> {
         listStreams(search = query, results = 25).data.forEach { cards.putIfAbsent("s:${it.name}", Tile.LiveStream(it)) }
     }
     if (BrandConfig.FEATURE_CLIPS || BrandConfig.FEATURE_MEDIA_FILES) {
-        listClips(q = query, results = 50, includeMedia = true).data.forEach { cards.putIfAbsent("c:${it.id}", clipCard(it)) }
+        listClips(search = query, results = 50, includeMedia = true).data.forEach { cards.putIfAbsent("c:${it.id}", clipCard(it)) }
         if (BrandConfig.FEATURE_TAG_RAILS) {
             listClips(tag = query, results = 50, includeMedia = true).data.forEach { cards.putIfAbsent("c:${it.id}", clipCard(it)) }
         }

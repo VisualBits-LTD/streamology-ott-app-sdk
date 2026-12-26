@@ -17,6 +17,7 @@ package com.streamology.ott.generated.model
 
 import com.streamology.ott.generated.model.ClipMedia
 import com.streamology.ott.generated.model.ClipStreamRef
+import com.streamology.ott.generated.model.ClipTranscript
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -39,11 +40,12 @@ import kotlinx.serialization.Contextual
  * @param timelapse 
  * @param thumbnailTime 
  * @param thumbnailCustom 
- * @param statusDetail Sanitized code, present on failed.
+ * @param statusDetail Sanitized code, set on failed.
  * @param propertySize 
  * @param createdBy 
  * @param createdAt 
  * @param updatedAt 
+ * @param transcript Single-clip document only. Null until the pipeline delivers one.
  * @param media Only with include=media.
  */
 @Serializable
@@ -95,7 +97,7 @@ data class Clip (
     @SerialName(value = "thumbnail_custom")
     val thumbnailCustom: kotlin.Boolean? = null,
 
-    /* Sanitized code, present on failed. */
+    /* Sanitized code, set on failed. */
     @SerialName(value = "status_detail")
     val statusDetail: kotlin.String? = null,
 
@@ -110,6 +112,10 @@ data class Clip (
 
     @Contextual @SerialName(value = "updated_at")
     val updatedAt: java.time.OffsetDateTime? = null,
+
+    /* Single-clip document only. Null until the pipeline delivers one. */
+    @SerialName(value = "transcript")
+    val transcript: ClipTranscript? = null,
 
     /* Only with include=media. */
     @SerialName(value = "media")

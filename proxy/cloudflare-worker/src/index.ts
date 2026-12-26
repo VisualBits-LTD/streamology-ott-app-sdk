@@ -67,7 +67,11 @@ function matchRoute(pathname: string): string | null {
   const ok = (s: string | undefined) => !!s && SEGMENT.test(s) && s !== "." && s !== "..";
   if (parts.length === 1 && parts[0] === "streams") return "/streams";
   if (parts.length === 1 && parts[0] === "clips") return "/clips";
+  if (parts.length === 1 && parts[0] === "player-config") return "/player-config";
   if (parts.length === 2 && parts[0] === "streams" && ok(parts[1])) return `/streams/${parts[1]}`;
+  if (parts.length === 3 && parts[0] === "streams" && ok(parts[1]) && parts[2] === "status") {
+    return `/streams/${parts[1]}/status`;
+  }
   if (parts.length === 2 && parts[0] === "clips" && DIGITS.test(parts[1])) return `/clips/${parts[1]}`;
   if (parts.length === 3 && parts[0] === "clips" && DIGITS.test(parts[1]) && parts[2] === "media") {
     return `/clips/${parts[1]}/media`;

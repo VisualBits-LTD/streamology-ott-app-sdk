@@ -101,6 +101,12 @@ func defaultFixture(path, query string) string {
 	switch {
 	case path == "/api/v2/streams":
 		return "streams-list.json"
+	case path == "/api/v2/streams/status":
+		return "streams-status.json"
+	case strings.HasSuffix(path, "/status"):
+		return "stream-status.json"
+	case path == "/api/v2/player-config":
+		return "player-config.json"
 	case strings.HasPrefix(path, "/api/v2/streams/"):
 		return "stream-detail.json"
 	case path == "/api/v2/clips" && query == "tag=news&tag_match=all":
@@ -440,7 +446,7 @@ func TestMethodsAndAllowList(t *testing.T) {
 	h := newHarness(t, nil)
 	tok, _ := h.signer.Issue("viewer")
 	a := map[string]string{"Authorization": "Bearer " + tok}
-	for _, p := range []string{"/streams", "/streams/demo", "/clips", "/clips/1", "/clips/1/media"} {
+	for _, p := range []string{"/streams", "/streams/demo", "/clips", "/clips/1", "/clips/1/media", "/streams/status", "/streams/demo/status", "/player-config"} {
 		for _, m := range []string{"POST", "PUT", "PATCH", "DELETE"} {
 			resp, _ := h.do(t, m, p, a, nil)
 			if resp.StatusCode != 405 || resp.Header.Get("Allow") != "GET" {
@@ -448,7 +454,7 @@ func TestMethodsAndAllowList(t *testing.T) {
 			}
 		}
 	}
-	for _, p := range []string{"/", "/clips/abc", "/clips/1/other", "/streams/%2e%2e", "/streams/..", "/streams/a%2Fb", "/clips/1%2Fmedia", "/clips/1/media/x", "/api/v2/clips", "/streams/"} {
+	for _, p := range []string{"/", "/clips/abc", "/clips/1/other", "/streams/%2e%2e", "/streams/..", "/streams/a%2Fb", "/clips/1%2Fmedia", "/clips/1/media/x", "/api/v2/clips", "/streams/", "/streams/a/status/x", "/streams/a%2Fb/status", "/player-config/x"} {
 		resp, _ := h.do(t, "GET", p, a, nil)
 		if resp.StatusCode != 404 {
 			t.Errorf("GET %s: %d, want 404", p, resp.StatusCode)

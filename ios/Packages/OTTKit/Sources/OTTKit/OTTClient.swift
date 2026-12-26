@@ -10,6 +10,8 @@ public typealias OTTStreamList = OTTGeneratedAPI.StreamList
 public typealias OTTClip = OTTGeneratedAPI.Clip
 public typealias OTTClipList = OTTGeneratedAPI.ClipList
 public typealias OTTClipMedia = OTTGeneratedAPI.ClipMedia
+public typealias OTTStreamStatus = OTTGeneratedAPI.StreamStatus
+public typealias OTTPlayerConfig = OTTGeneratedAPI.PlayerConfigDocument
 public typealias OTTPagination = OTTGeneratedAPI.Pagination
 
 public struct OTTLoginResult: Sendable, Equatable {
@@ -91,12 +93,37 @@ public final class OTTClient: @unchecked Sendable {
     // MARK: Streams
 
     public func streams(search: String? = nil, tag: String? = nil, tags: [String]? = nil,
-                        tagMatch: OTTTagMatch? = nil, page: Int? = nil, results: Int? = nil) async throws -> OTTStreamList {
+                        tagMatch: OTTTagMatch? = nil, sort: StreamsAPI.Sort_listStreams? = nil, enabled: Bool? = nil,
+                        location: Int? = nil, region: String? = nil, bbox: String? = nil,
+                        page: Int? = nil, results: Int? = nil) async throws -> OTTStreamList {
         let match = tagMatch.flatMap { StreamsAPI.TagMatch_listStreams(rawValue: $0.rawValue) }
         return try await call { [configuration] in
             try await StreamsAPI.listStreams(page: page, results: results, tag: tag, tags: tags, tagMatch: match,
-                                             search: search, apiConfiguration: configuration)
+                                             search: search, sort: sort, enabled: enabled, location: location,
+                                             region: region, bbox: bbox, apiConfiguration: configuration)
         }
+    }
+
+    /// Live status of up to 100 distinct stream names; names that are not project streams are omitted.
+    public func streamStatuses(names: Set<String>) async throws -> [OTTStreamStatus] {
+        try await call { [configuration] in
+            try await StreamsAPI.getStreamsStatus(names: names, apiConfiguration: configuration)
+        }.data
+    }
+
+    public func streamStatus(name: String) async throws -> OTTStreamStatus {
+        try await call { [configuration] in
+            try await StreamsAPI.getStreamStatus(name: name, apiConfiguration: configuration)
+        }.data
+    }
+
+    // MARK: Players
+
+    /// Remote configuration of the player the proxy's app token is bound to.
+    public func playerConfig() async throws -> OTTPlayerConfig {
+        try await call { [configuration] in
+            try await PlayersAPI.getPlayerConfig(apiConfiguration: configuration)
+        }.data
     }
 
     /// Stream detail including public playback URLs (`urls`).
@@ -109,11 +136,15 @@ public final class OTTClient: @unchecked Sendable {
     // MARK: Clips
 
     public func clips(stream: String? = nil, tag: String? = nil, tags: [String]? = nil, tagMatch: OTTTagMatch? = nil,
-                      query: String? = nil, page: Int? = nil, results: Int? = nil) async throws -> OTTClipList {
+                      search: String? = nil, sort: ClipsAPI.Sort_listClips? = nil, from: String? = nil, to: String? = nil,
+                      status: ClipsAPI.Status_listClips? = nil, includeDrafts: Bool = false,
+                      page: Int? = nil, results: Int? = nil) async throws -> OTTClipList {
+        let include = includeDrafts ? "drafts" : nil
         let match = tagMatch.flatMap { ClipsAPI.TagMatch_listClips(rawValue: $0.rawValue) }
         return try await call { [configuration] in
             try await ClipsAPI.listClips(page: page, results: results, stream: stream, tag: tag, tags: tags,
-                                         tagMatch: match, q: query, apiConfiguration: configuration)
+                                         tagMatch: match, search: search, sort: sort, from: from, to: to,
+                                         status: status, include: include, apiConfiguration: configuration)
         }
     }
 

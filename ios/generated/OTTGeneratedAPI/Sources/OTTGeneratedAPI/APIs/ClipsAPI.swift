@@ -24,6 +24,7 @@ open class ClipsAPI {
     /**
      Clip detail
      - GET /clips/{id}
+     - Adds `transcript` (null until the pipeline delivers one) to the list item fields.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -106,10 +107,22 @@ open class ClipsAPI {
     }
 
     /**
-     * enum for parameter include
+     * enum for parameter sort
      */
-    public enum Include_listClips: String, Sendable, CaseIterable {
-        case media = "media"
+    public enum Sort_listClips: String, Sendable, CaseIterable {
+        case date = "date"
+        case date2 = "-date"
+    }
+
+    /**
+     * enum for parameter status
+     */
+    public enum Status_listClips: String, Sendable, CaseIterable {
+        case draft = "draft"
+        case pending = "pending"
+        case processing = "processing"
+        case completed = "completed"
+        case failed = "failed"
     }
 
     /**
@@ -121,20 +134,24 @@ open class ClipsAPI {
      - parameter tag: (query) A single tag slug or name. (optional)
      - parameter tags: (query) Tag ids, slugs or names (max 20). (optional)
      - parameter tagMatch: (query) all (default) requires every tag; any requires at least one. (optional, default to .all)
-     - parameter q: (query) Match on clip name or description. (optional)
-     - parameter include: (query) Pass &#x60;media&#x60; to embed signed media URLs (response is then not cached). (optional)
+     - parameter search: (query) Case-insensitive, 3 to 255 characters; matches the start of the clip name, anywhere in the description, and whole words or \&quot;quoted phrases\&quot; spoken in the clip (&#x60;-word&#x60; excludes).  (optional)
+     - parameter sort: (query) Sort by start; prefix with &#x60;-&#x60; for descending. Default &#x60;-date&#x60;. (optional)
+     - parameter from: (query) Clips starting at or after this instant (ISO date or date-time). (optional)
+     - parameter to: (query) Clips starting before this instant (ISO date or date-time). (optional)
+     - parameter status: (query)  (optional)
+     - parameter include: (query) Comma-separated &#x60;drafts&#x60;, &#x60;media&#x60;. &#x60;media&#x60; embeds signed media URLs (the response is then not cached). (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: ClipList
      */
     @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
-    open class func listClips(page: Int? = nil, results: Int? = nil, stream: String? = nil, tag: String? = nil, tags: [String]? = nil, tagMatch: TagMatch_listClips? = nil, q: String? = nil, include: Include_listClips? = nil, apiConfiguration: OTTGeneratedAPIAPIConfiguration = OTTGeneratedAPIAPIConfiguration.shared) async throws(ErrorResponse) -> ClipList {
-        return try await listClipsWithRequestBuilder(page: page, results: results, stream: stream, tag: tag, tags: tags, tagMatch: tagMatch, q: q, include: include, apiConfiguration: apiConfiguration).execute().body
+    open class func listClips(page: Int? = nil, results: Int? = nil, stream: String? = nil, tag: String? = nil, tags: [String]? = nil, tagMatch: TagMatch_listClips? = nil, search: String? = nil, sort: Sort_listClips? = nil, from: String? = nil, to: String? = nil, status: Status_listClips? = nil, include: String? = nil, apiConfiguration: OTTGeneratedAPIAPIConfiguration = OTTGeneratedAPIAPIConfiguration.shared) async throws(ErrorResponse) -> ClipList {
+        return try await listClipsWithRequestBuilder(page: page, results: results, stream: stream, tag: tag, tags: tags, tagMatch: tagMatch, search: search, sort: sort, from: from, to: to, status: status, include: include, apiConfiguration: apiConfiguration).execute().body
     }
 
     /**
      List clips
      - GET /clips
-     - Requires clip_read. Filters are AND-ed. Ordered by start descending. Drafts are hidden by default. Restricted clips appear only for tokens with clip_restricted. 
+     - Requires clip_read. Filters are AND-ed. Newest first by default (`sort=-date`). Drafts are hidden unless `include=drafts`. Restricted clips appear only for tokens with clip_restricted. 
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -145,12 +162,16 @@ open class ClipsAPI {
      - parameter tag: (query) A single tag slug or name. (optional)
      - parameter tags: (query) Tag ids, slugs or names (max 20). (optional)
      - parameter tagMatch: (query) all (default) requires every tag; any requires at least one. (optional, default to .all)
-     - parameter q: (query) Match on clip name or description. (optional)
-     - parameter include: (query) Pass &#x60;media&#x60; to embed signed media URLs (response is then not cached). (optional)
+     - parameter search: (query) Case-insensitive, 3 to 255 characters; matches the start of the clip name, anywhere in the description, and whole words or \&quot;quoted phrases\&quot; spoken in the clip (&#x60;-word&#x60; excludes).  (optional)
+     - parameter sort: (query) Sort by start; prefix with &#x60;-&#x60; for descending. Default &#x60;-date&#x60;. (optional)
+     - parameter from: (query) Clips starting at or after this instant (ISO date or date-time). (optional)
+     - parameter to: (query) Clips starting before this instant (ISO date or date-time). (optional)
+     - parameter status: (query)  (optional)
+     - parameter include: (query) Comma-separated &#x60;drafts&#x60;, &#x60;media&#x60;. &#x60;media&#x60; embeds signed media URLs (the response is then not cached). (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: RequestBuilder<ClipList> 
      */
-    open class func listClipsWithRequestBuilder(page: Int? = nil, results: Int? = nil, stream: String? = nil, tag: String? = nil, tags: [String]? = nil, tagMatch: TagMatch_listClips? = nil, q: String? = nil, include: Include_listClips? = nil, apiConfiguration: OTTGeneratedAPIAPIConfiguration = OTTGeneratedAPIAPIConfiguration.shared) -> RequestBuilder<ClipList> {
+    open class func listClipsWithRequestBuilder(page: Int? = nil, results: Int? = nil, stream: String? = nil, tag: String? = nil, tags: [String]? = nil, tagMatch: TagMatch_listClips? = nil, search: String? = nil, sort: Sort_listClips? = nil, from: String? = nil, to: String? = nil, status: Status_listClips? = nil, include: String? = nil, apiConfiguration: OTTGeneratedAPIAPIConfiguration = OTTGeneratedAPIAPIConfiguration.shared) -> RequestBuilder<ClipList> {
         let localVariablePath = "/clips"
         let localVariableURLString = apiConfiguration.basePath + localVariablePath
         let localVariableParameters: [String: Any]? = nil
@@ -163,7 +184,11 @@ open class ClipsAPI {
             "tag": (wrappedValue: tag?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
             "tags[]": (wrappedValue: tags?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
             "tag_match": (wrappedValue: tagMatch?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
-            "q": (wrappedValue: q?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "search": (wrappedValue: search?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "sort": (wrappedValue: sort?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "from": (wrappedValue: from?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "to": (wrappedValue: to?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "status": (wrappedValue: status?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
             "include": (wrappedValue: include?.encodeToJSON(codableHelper: apiConfiguration.codableHelper), isExplode: true),
         ])
 

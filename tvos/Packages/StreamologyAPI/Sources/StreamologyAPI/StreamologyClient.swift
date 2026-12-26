@@ -73,14 +73,39 @@ public final class StreamologyClient: Sendable {
         }
     }
 
+    /// Live status of up to 100 distinct stream names; names that are not project streams are omitted.
+    public func streamStatuses(names: [String]) async throws -> [StreamStatus] {
+        try await call {
+            let out = try await self.client.getStreamsStatus(.init(query: .init(names_lbrack__rbrack_: names)))
+            return try Self.convert(try out.ok.body.json.data)
+        }
+    }
+
+    public func streamStatus(name: String) async throws -> StreamStatus {
+        try await call {
+            let out = try await self.client.getStreamStatus(.init(path: .init(name: name)))
+            return try Self.convert(try out.ok.body.json.data)
+        }
+    }
+
+    // MARK: Players
+
+    /// Remote configuration of the player the proxy's app token is bound to.
+    public func playerConfig() async throws -> PlayerConfig {
+        try await call {
+            let out = try await self.client.getPlayerConfig()
+            return try Self.convert(try out.ok.body.json.data)
+        }
+    }
+
     // MARK: Clips
 
     /// `includeMedia` embeds signed thumbnail/video URLs (the response is then uncacheable).
-    public func listClips(page: Int? = nil, results: Int? = nil, stream: String? = nil, tag: String? = nil, query: String? = nil, includeMedia: Bool = false) async throws -> Page<Clip> {
+    public func listClips(page: Int? = nil, results: Int? = nil, stream: String? = nil, tag: String? = nil, search: String? = nil, includeMedia: Bool = false) async throws -> Page<Clip> {
         try await call {
             let out = try await self.client.listClips(.init(query: .init(
-                page: page, results: results, stream: stream, tag: tag, q: query,
-                include: includeMedia ? .media : nil
+                page: page, results: results, stream: stream, tag: tag, search: search,
+                include: includeMedia ? "media" : nil
             )))
             let list = try out.ok.body.json
             return Page(items: try Self.convert(list.data), pagination: try Self.convert(list.meta))
