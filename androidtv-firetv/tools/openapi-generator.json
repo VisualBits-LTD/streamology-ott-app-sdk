@@ -6,5 +6,7 @@
   "enumPropertyNaming": "UPPERCASE",
   "useCoroutines": false,
   "omitGradleWrapper": true,
-  "sourceFolder": "src/main/kotlin"
+  "sourceFolder": "src/main/kotlin",
+  "typeMappings": { "AnyType": "JsonElement" },
+  "importMappings": { "JsonElement": "kotlinx.serialization.json.JsonElement" }
 }

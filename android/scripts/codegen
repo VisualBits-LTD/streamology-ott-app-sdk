@@ -19,6 +19,8 @@ java -jar "$JAR" generate \
   -i "$SPEC" \
   -o "$WORK" \
   --library jvm-okhttp4 \
+  --type-mappings AnyType=JsonElement \
+  --import-mappings JsonElement=kotlinx.serialization.json.JsonElement \
   --global-property apiTests=false,modelTests=false,apiDocs=false,modelDocs=false \
   --additional-properties=serializationLibrary=kotlinx_serialization,useCoroutines=false,packageName=com.streamology.ott.generated,apiPackage=com.streamology.ott.generated.api,modelPackage=com.streamology.ott.generated.model,enumPropertyNaming=UPPERCASE,omitGradleWrapper=true,sortModelPropertiesByRequiredFlag=true \
   >"$WORK/generator.log" 2>&1 || { cat "$WORK/generator.log"; exit 1; }

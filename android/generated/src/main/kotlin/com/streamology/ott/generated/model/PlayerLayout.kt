@@ -39,7 +39,7 @@ data class PlayerLayout (
 
     /* Server-rendered grid document the player consumes as is. */
     @Contextual @SerialName(value = "layout")
-    val layout: kotlin.collections.Map<kotlin.String, kotlin.Any>
+    val layout: kotlin.collections.Map<kotlin.String, kotlinx.serialization.json.JsonElement>
 
 ) {
 
