@@ -76,7 +76,7 @@ public final class StreamologyClient: Sendable {
     /// Live status of up to 100 distinct stream names; names that are not project streams are omitted.
     public func streamStatuses(names: [String]) async throws -> [StreamStatus] {
         try await call {
-            let out = try await self.client.getStreamsStatus(.init(query: .init(names: names)))
+            let out = try await self.client.getStreamsStatus(.init(query: .init(names_lbrack__rbrack_: names)))
             return try Self.convert(try out.ok.body.json.data)
         }
     }
